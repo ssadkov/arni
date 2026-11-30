@@ -167,6 +167,21 @@ namespace ArniLite.Api
 
     public static class ToolSchemas
     {
+        public static JArray BackgroundTools(bool project)
+        {
+            var tools = new JArray();
+            foreach (var tool in AgentTools())
+            {
+                var name = (string)tool["function"]["name"];
+                if (name == "web_search" || (project && BackgroundToolPolicy.IsProjectRead(name)))
+                {
+                    tools.Add(tool);
+                }
+            }
+
+            return tools;
+        }
+
         public static JArray AgentTools()
         {
             return new JArray

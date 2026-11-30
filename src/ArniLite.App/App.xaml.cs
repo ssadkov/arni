@@ -12,6 +12,7 @@ namespace ArniLite
     public partial class App : Application
     {
         private static Mutex _instance;
+        private static EventWaitHandle _show;
 
         protected override void OnStartup(StartupEventArgs e)
         {
@@ -33,12 +34,43 @@ namespace ArniLite
             _instance = new Mutex(true, @"Local\ArniLite.SingleInstance", out var created);
             if (!created)
             {
-                MessageBox.Show(StringCatalog.Get("AlreadyRunning"));
+                try
+                {
+                    using (var show = EventWaitHandle.OpenExisting(@"Local\ArniLite.ShowMainWindow"))
+                    {
+                        show.Set();
+                    }
+                }
+                catch (WaitHandleCannotBeOpenedException)
+                {
+                    MessageBox.Show(StringCatalog.Get("AlreadyRunning"));
+                }
+
                 Shutdown(0);
                 return;
             }
 
+            _show = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\ArniLite.ShowMainWindow");
             var window = new MainWindow(os, preferences);
+            var listener = new Thread(() =>
+            {
+                try
+                {
+                    while (_show.WaitOne())
+                    {
+                        if (window.Dispatcher.HasShutdownStarted) return;
+                        window.Dispatcher.BeginInvoke(new Action(() =>
+                        {
+                            if (!window.Dispatcher.HasShutdownStarted) window.Reveal();
+                        }));
+                    }
+                }
+                catch (ObjectDisposedException)
+                {
+                }
+            })
+            { IsBackground = true, Name = "ArniLite.Show" };
+            listener.Start();
             window.Show();
         }
 

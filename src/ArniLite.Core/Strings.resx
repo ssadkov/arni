@@ -25,7 +25,10 @@
     <value>Новый чат</value>
   </data>
   <data name="NewChatTip" xml:space="preserve">
-    <value>Новый общий чат · Ctrl+N</value>
+    <value>Новый общий чат · Ctrl+N. Можно открыть, пока другой чат отвечает</value>
+  </data>
+  <data name="ChatStillRunning" xml:space="preserve">
+    <value>Этот чат ещё отвечает</value>
   </data>
   <data name="SearchChats" xml:space="preserve">
     <value>Поиск чатов</value>
@@ -105,6 +108,70 @@
   <data name="CopyMessage" xml:space="preserve">
     <value>Копировать сообщение</value>
   </data>
+  <data name="Automations" xml:space="preserve"><value>Автоматизации</value></data>
+  <data name="AutomationHint" xml:space="preserve"><value>Задача открывает новый чат по расписанию, пока Arni запущен. Если включено продолжение в трее, закрытое окно не останавливает задачи. После полного выхода один пропущенный запуск выполняется при следующем открытии.</value></data>
+  <data name="AutomationName" xml:space="preserve"><value>Название</value></data>
+  <data name="AutomationPrompt" xml:space="preserve"><value>Задание</value></data>
+  <data name="AutomationChooseFolder" xml:space="preserve"><value>Папка</value></data>
+  <data name="AutomationCreate" xml:space="preserve"><value>Создать</value></data>
+  <data name="AutomationRun" xml:space="preserve"><value>Запустить</value></data>
+  <data name="AutomationDelete" xml:space="preserve"><value>Удалить</value></data>
+  <data name="AutomationClose" xml:space="preserve"><value>К чату</value></data>
+  <data name="AutomationRepeat" xml:space="preserve"><value>Повторять по расписанию</value></data>
+  <data name="AutomationNeedPrompt" xml:space="preserve"><value>Напишите задание.</value></data>
+  <data name="AutomationBusy" xml:space="preserve"><value>Сейчас идёт другой ответ.</value></data>
+  <data name="AutomationSignedOut" xml:space="preserve"><value>Сначала войдите.</value></data>
+  <data name="AutomationManual" xml:space="preserve"><value>Вручную</value></data>
+  <data name="AutomationHourly" xml:space="preserve"><value>Каждый час</value></data>
+  <data name="AutomationDaily" xml:space="preserve"><value>Каждый день</value></data>
+  <data name="AutomationWeekly" xml:space="preserve"><value>Каждую неделю</value></data>
+  <data name="AutomationWeekdays" xml:space="preserve"><value>По будням</value></data>
+  <data name="AutomationNextRun" xml:space="preserve"><value>Ближайший запуск</value></data>
+  <data name="AutomationPause" xml:space="preserve"><value>Пауза</value></data>
+  <data name="AutomationResume" xml:space="preserve"><value>Продолжить</value></data>
+  <data name="AutomationPaused" xml:space="preserve"><value>На паузе</value></data>
+  <data name="AutomationEdit" xml:space="preserve"><value>Изменить</value></data>
+  <data name="AutomationSave" xml:space="preserve"><value>Сохранить</value></data>
+  <data name="AutomationCancel" xml:space="preserve"><value>Отмена</value></data>
+  <data name="AutomationHistory" xml:space="preserve"><value>История</value></data>
+  <data name="AutomationHistoryEmpty" xml:space="preserve"><value>Запусков ещё не было</value></data>
+  <data name="AutomationTriggerManual" xml:space="preserve"><value>Вручную</value></data>
+  <data name="AutomationTriggerSchedule" xml:space="preserve"><value>По расписанию</value></data>
+  <data name="AutomationTriggerCatchUp" xml:space="preserve"><value>Догон</value></data>
+  <data name="AutomationNeedsAttention" xml:space="preserve"><value>Требуется внимание</value></data>
+  <data name="AutomationNeedsAttentionDetail" xml:space="preserve"><value>Фоновый запуск остановлен: для этого действия нужно подтверждение. В автоматизации доступны чтение выбранной папки и поиск.</value></data>
+  <data name="AutomationDeliveryArni" xml:space="preserve"><value>Только в Arni</value></data>
+  <data name="AutomationDeliveryTelegram" xml:space="preserve"><value>Telegram</value></data>
+  <data name="AutomationDeliveryLocal" xml:space="preserve"><value>Сводка остаётся в Arni.</value></data>
+  <data name="AutomationDeliveryTarget" xml:space="preserve"><value>Краткая сводка будет отправляться в личный чат {0}.</value></data>
+  <data name="AutomationDeliveryFolder" xml:space="preserve"><value>Сводка может содержать данные из выбранной папки.</value></data>
+  <data name="AutomationTelegramOpen" xml:space="preserve"><value>Открыть Telegram</value></data>
+  <data name="AutomationTelegramConfirm" xml:space="preserve"><value>Подтвердить привязку</value></data>
+  <data name="AutomationTelegramUnlink" xml:space="preserve"><value>Отвязать</value></data>
+  <data name="AutomationTelegramWaiting" xml:space="preserve"><value>Откройте ссылку в личном чате и вернитесь сюда.</value></data>
+  <data name="AutomationTelegramMatched" xml:space="preserve"><value>Найден аккаунт {0}. Подтвердите привязку.</value></data>
+  <data name="AutomationTelegramNone" xml:space="preserve"><value>Сначала привяжите личный чат Telegram.</value></data>
+  <data name="AutomationDeliverySent" xml:space="preserve"><value>Доставлено в Telegram</value></data>
+  <data name="AutomationDeliveryFailed" xml:space="preserve"><value>Ошибка доставки</value></data>
+  <data name="AutomationDeliveryUnknown" xml:space="preserve"><value>Доставка не подтверждена</value></data>
+  <data name="AutomationDeliveryPending" xml:space="preserve"><value>Доставка ожидает повтора</value></data>
+  <data name="AutomationDeliveryCancelled" xml:space="preserve"><value>Доставка отменена</value></data>
+  <data name="AutomationRunSends" xml:space="preserve"><value>Запуск отправит краткую сводку в Telegram.</value></data>
+  <data name="AutomationHour" xml:space="preserve"><value>Час</value></data>
+  <data name="AutomationMinute" xml:space="preserve"><value>Минута</value></data>
+  <data name="AutomationOn" xml:space="preserve"><value>Вкл</value></data>
+  <data name="AutomationOff" xml:space="preserve"><value>Выкл</value></data>
+  <data name="AutomationDone" xml:space="preserve"><value>Выполнено</value></data>
+  <data name="AutomationFailed" xml:space="preserve"><value>Не выполнено</value></data>
+  <data name="AutomationRunning" xml:space="preserve"><value>Выполняется</value></data>
+  <data name="AutomationStopped" xml:space="preserve"><value>Остановлено</value></data>
+  <data name="AutomationDay0" xml:space="preserve"><value>Воскресенье</value></data>
+  <data name="AutomationDay1" xml:space="preserve"><value>Понедельник</value></data>
+  <data name="AutomationDay2" xml:space="preserve"><value>Вторник</value></data>
+  <data name="AutomationDay3" xml:space="preserve"><value>Среда</value></data>
+  <data name="AutomationDay4" xml:space="preserve"><value>Четверг</value></data>
+  <data name="AutomationDay5" xml:space="preserve"><value>Пятница</value></data>
+  <data name="AutomationDay6" xml:space="preserve"><value>Суббота</value></data>
   <data name="ToolDetails" xml:space="preserve">
     <value>Подробности действия</value>
   </data>
@@ -480,6 +547,21 @@
   </data>
   <data name="AlreadyRunning" xml:space="preserve">
     <value>Arni уже запущен.</value>
+  </data>
+  <data name="BackgroundAutomations" xml:space="preserve">
+    <value>Продолжать автоматизации после закрытия окна</value>
+  </data>
+  <data name="BackgroundAutomationsHint" xml:space="preserve">
+    <value>Arni остаётся у часов и запускает задачи. Полный выход — пункт «Выйти» в меню этого значка.</value>
+  </data>
+  <data name="TrayOpen" xml:space="preserve">
+    <value>Открыть</value>
+  </data>
+  <data name="TrayExit" xml:space="preserve">
+    <value>Выйти</value>
+  </data>
+  <data name="TrayStillRunning" xml:space="preserve">
+    <value>Arni продолжает автоматизации. Открыть программу можно из значка у часов.</value>
   </data>
   <data name="General" xml:space="preserve">
     <value>Общие</value>

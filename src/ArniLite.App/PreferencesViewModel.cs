@@ -101,6 +101,11 @@ namespace ArniLite
             get => _store.Value.WrapText;
             set { _store.Value.WrapText = value; Notify(nameof(WrapText)); Save(); }
         }
+        public bool BackgroundAutomations
+        {
+            get => _store.Value.BackgroundAutomations;
+            set { _store.Value.BackgroundAutomations = value; Notify(nameof(BackgroundAutomations)); Save(); }
+        }
         public string SaveError => _saveFailed ? StringCatalog.Get("PreferencesFailed") : string.Empty;
         public string McpMessage => _mcpMessageKey.Length == 0 ? string.Empty : StringCatalog.Get(_mcpMessageKey);
         public bool CanChangeMcp => !_mcpBusy;

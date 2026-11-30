@@ -128,6 +128,43 @@ namespace ArniLite.UnitTests
                 history, true, model, tools, _ => { }, CancellationToken.None);
             Assert.Equal(new object[] { "completed", 2 }, new object[] { result.Status, tools.Calls });
         }
+
+        [Fact]
+        public async Task StopsWhenABackgroundToolNeedsAttention()
+        {
+            var history = new List<ChatMessage> { new ChatMessage { Role = "user", Content = "run" } };
+            var call = new ToolCallRecord { Index = 0, Id = "call-1", Name = "run_command", ArgumentsJson = "{\"command\":\"dir\"}" };
+            var model = new ScriptedModel(
+                new ModelTurn { Done = true, FinishReason = "tool_calls", ToolCalls = new List<ToolCallRecord> { call } },
+                new ModelTurn { Done = true, FinishReason = "stop", Content = "should not run" });
+            var tools = new RecordingTools { Result = new ToolExecution { Status = "needs_attention", SideEffect = true, ContentJson = "{}" } };
+            var result = await new AgentOrchestrator(new SystemClock(), new AgentLimits()).RunAsync(
+                history, true, model, tools, _ => { }, CancellationToken.None);
+            Assert.Equal("needs_attention", result.Status);
+            Assert.Equal(AgentOrchestrator.NeedsAttention, result.Detail);
+            Assert.Equal(1, tools.Calls);
+        }
+
+        [Fact]
+        public void BackgroundToolsAreReadAndSearchOnly()
+        {
+            Assert.True(BackgroundToolPolicy.IsAllowed("web_search", false));
+            Assert.False(BackgroundToolPolicy.IsAllowed("read_file", false));
+            Assert.True(BackgroundToolPolicy.IsAllowed("read_file", true));
+            Assert.True(BackgroundToolPolicy.IsAllowed("search_text", true));
+            Assert.False(BackgroundToolPolicy.IsAllowed("run_command", true));
+            Assert.False(BackgroundToolPolicy.IsAllowed("propose_file_change", true));
+            Assert.False(BackgroundToolPolicy.IsAllowed("generate_image", true));
+            var closed = new List<string>();
+            foreach (var tool in ToolSchemas.BackgroundTools(false)) closed.Add((string)tool["function"]["name"]);
+            Assert.Equal("web_search", Assert.Single(closed));
+            var open = new List<string>();
+            foreach (var tool in ToolSchemas.BackgroundTools(true)) open.Add((string)tool["function"]["name"]);
+            Assert.Contains("read_file", open);
+            Assert.Contains("web_search", open);
+            Assert.DoesNotContain("run_command", open);
+            Assert.DoesNotContain("propose_file_change", open);
+        }
     }
 
     public class JournalTests

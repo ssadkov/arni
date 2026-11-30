@@ -43,16 +43,20 @@ namespace ArniLite.UnitTests
                 var path = Path.Combine(directory, "preferences.json");
                 var store = new PreferencesStore(path);
                 Assert.True(store.Value.WrapText);
+                Assert.False(store.Value.BackgroundAutomations);
                 store.Value.Language = "kk";
                 store.Value.WrapText = false;
+                store.Value.BackgroundAutomations = true;
                 store.Save();
                 var restored = new PreferencesStore(path);
                 Assert.Equal("kk", restored.Value.Language);
                 Assert.False(restored.Value.WrapText);
+                Assert.True(restored.Value.BackgroundAutomations);
                 File.WriteAllText(path, "broken");
                 var recovered = new PreferencesStore(path);
                 Assert.Equal("ru", recovered.Value.Language);
                 Assert.True(recovered.Value.WrapText);
+                Assert.False(recovered.Value.BackgroundAutomations);
                 recovered.Save();
                 Assert.True(new PreferencesStore(path).Value.WrapText);
             }

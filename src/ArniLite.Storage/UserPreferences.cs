@@ -11,6 +11,7 @@ namespace ArniLite.Storage
     {
         public string Language { get; set; } = "ru";
         public bool WrapText { get; set; } = true;
+        public bool BackgroundAutomations { get; set; }
         public bool CheckUpdatesAutomatically { get; set; } = true;
         public bool PreviewUpdates { get; set; }
         public DateTime? LastUpdateCheckUtc { get; set; }

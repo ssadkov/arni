@@ -41,6 +41,118 @@ namespace ArniLite.AppTests
             await Task.CompletedTask;
         });
         [Fact]
+        public Task ChoosingAChatOrStartingANewOneAsksToShowTheConversation() => OnDispatcher(() =>
+        {
+            using var fixture = new SessionFixture();
+            var session = fixture.CreateSession();
+            var shown = 0;
+            session.ChatShown += (_, _) => shown++;
+            session.OpenChatCommand.Execute(fixture.ChatA);
+            session.OpenChatCommand.Execute(fixture.ChatA);
+            session.NewChatCommand.Execute(null);
+            Assert.Equal(3, shown);
+            return Task.CompletedTask;
+        });
+
+        [Fact]
+        public Task RepeatingARequestFillsTheScheduleFormFromThatChat() => OnDispatcher(() =>
+        {
+            using var fixture = new SessionFixture();
+            var prompt = "Сначала текст\n```\nкод\n```";
+            fixture.History.Append(fixture.ChatA, new ChatMessage { Role = "user", Content = prompt, ModelId = "test/model-a" });
+            var session = fixture.CreateSession();
+            session.Models.Add(new CatalogModel { Id = "test/model-b", Name = "B" });
+            session.Models.Add(new CatalogModel { Id = "test/model-a", Name = "A" });
+            session.SelectedCatalog = session.Models[0];
+            var automations = new AutomationListViewModel(session, () => false, new AutomationCatalog(Path.Combine(fixture.DirectoryPath, "automations.json")));
+            session.ScheduleRequested += (_, request) => automations.FillFromChat(request.Prompt, request.Folder, request.ModelId);
+            session.OpenChatCommand.Execute(fixture.ChatA);
+            Assert.Contains(session.Items, row => row.Body == "код" && !row.CanSchedule);
+            var row = session.Items.First(item => item.CanSchedule && item.Body.StartsWith("Сначала", StringComparison.Ordinal));
+            row.ScheduleCommand.Execute(null);
+            Assert.True(automations.IsOpen);
+            Assert.Equal(prompt, automations.Prompt);
+            Assert.Equal(fixture.ProjectA, automations.Folder);
+            Assert.Equal("test/model-a", automations.SelectedModel.Id);
+            Assert.StartsWith("Сначала текст", automations.Name, StringComparison.Ordinal);
+            automations.Stop();
+            return Task.CompletedTask;
+        });
+
+        [Fact]
+        public Task PauseSkipsMissedRunsAndEditKeepsTheSameTask() => OnDispatcher(() =>
+        {
+            using var fixture = new SessionFixture();
+            var session = fixture.CreateSession();
+            session.Models.Add(new CatalogModel { Id = "test/model-a", Name = "Model A" });
+            var path = Path.Combine(fixture.DirectoryPath, "automations.json");
+            var automations = new AutomationListViewModel(session, () => false, new AutomationCatalog(path));
+            automations.Prompt = "Проверь отчёт";
+            automations.CreateCommand.Execute(null);
+            var row = automations.Rows[0];
+            row.PauseCommand.Execute(null);
+            var paused = new AutomationCatalog(path).Items[0];
+            Assert.True(paused.Paused);
+            Assert.False(AutomationSchedule.IsDue(true, AutomationSchedule.FormatUtc(DateTime.UtcNow.AddMinutes(-5)), DateTime.UtcNow, paused: true));
+            row.EditCommand.Execute(null);
+            Assert.True(automations.IsEditing);
+            automations.Prompt = "Новый текст";
+            automations.CreateCommand.Execute(null);
+            var edited = new AutomationCatalog(path).Items[0];
+            Assert.Equal(paused.Id, edited.Id);
+            Assert.Equal("Новый текст", edited.Prompt);
+            Assert.True(edited.Paused);
+            Assert.Equal(paused.TimeZoneId, edited.TimeZoneId);
+            edited.Runs.Insert(0, new StoredAutomationRun
+            {
+                Status = "completed",
+                Trigger = "schedule",
+                ModelId = "test/model-a",
+                StartedAt = DateTime.UtcNow.ToString("o")
+            });
+            var catalog = new AutomationCatalog(path);
+            catalog.Items[0].Runs.Insert(0, edited.Runs[0]);
+            catalog.Save();
+            var reloaded = new AutomationListViewModel(session, () => false, new AutomationCatalog(path));
+            reloaded.Rows[0].HistoryCommand.Execute(null);
+            Assert.Contains(reloaded.History, line => line.Contains("По расписанию") && line.Contains("Model A") && line.Contains("Выполнено"));
+            reloaded.Rows[0].PauseCommand.Execute(null);
+            var resumed = new AutomationCatalog(path).Items[0];
+            Assert.False(resumed.Paused);
+            Assert.False(AutomationSchedule.IsDue(resumed.Enabled, resumed.NextRunAt, DateTime.UtcNow, resumed.Paused));
+            automations.Stop();
+            reloaded.Stop();
+            return Task.CompletedTask;
+        });
+
+        [Fact]
+        public Task TasksFollowTheSignedInAccount() => OnDispatcher(() =>
+        {
+            using var fixture = new SessionFixture();
+            var session = fixture.CreateSession();
+            var legacy = Path.Combine(fixture.DirectoryPath, "automations.json");
+            File.WriteAllText(legacy, "[{\"Id\":\"a1\",\"Name\":\"Первая\",\"Prompt\":\"один\",\"Interval\":\"manual\",\"Enabled\":false,\"Runs\":[]}]");
+            var automations = new AutomationListViewModel(session, () => true, fixture.DirectoryPath);
+            Assert.Empty(automations.Rows);
+            automations.UseAccount("user-a");
+            Assert.Equal("Первая", Assert.Single(automations.Rows).Title);
+            Assert.False(File.Exists(legacy));
+            automations.UseAccount("user-b");
+            Assert.Empty(automations.Rows);
+            automations.Prompt = "Вторая задача";
+            automations.CreateCommand.Execute(null);
+            Assert.Equal("Вторая задача", Assert.Single(automations.Rows).Title);
+            automations.UseAccount(null);
+            Assert.Empty(automations.Rows);
+            automations.UseAccount("user-a");
+            Assert.Equal("Первая", Assert.Single(automations.Rows).Title);
+            automations.UseAccount("user-b");
+            Assert.Equal("Вторая задача", Assert.Single(automations.Rows).Title);
+            automations.Stop();
+            return Task.CompletedTask;
+        });
+
+        [Fact]
         public Task SwitchingChatsRestoresTheirProjectAndGeneralChatClearsIt() => OnDispatcher(async () =>
         {
             using var fixture = new SessionFixture();
@@ -193,6 +305,62 @@ namespace ArniLite.AppTests
             session.ClosePreviewCommand.Execute(null);
             Assert.False(session.HasFilePreview);
             await Task.CompletedTask;
+        });
+
+        [Fact]
+        public Task ASecondChatRunsWhileTheFirstIsStillReplying() => OnDispatcher(async () =>
+        {
+            using var fixture = new SessionFixture();
+            var handler = new TwoChatHandler();
+            using var client = new HttpClient(handler);
+            var session = fixture.CreateSession(client);
+            session.SelectedCatalog = new CatalogModel { Id = "local-test" };
+            session.NewChatCommand.Execute(null);
+            var first = session.SelectedEntry!.ChatId;
+            session.Draft = "Первый запрос";
+            session.SendCommand.Execute(null);
+            await WithTimeout(handler.Stream.Paused.Task);
+            Assert.True(session.IsBusy);
+            Assert.True(session.CanNavigate);
+            Assert.True(session.NewChatCommand.CanExecute(null));
+            Assert.False(session.SendCommand.CanExecute(null));
+
+            session.NewChatCommand.Execute(null);
+            var second = session.SelectedEntry!.ChatId;
+            Assert.NotEqual(first, second);
+            Assert.False(session.IsBusy);
+            Assert.True(session.HasRunningTurn);
+            var secondDone = new TaskCompletionSource<bool>();
+            session.PropertyChanged += (_, args) =>
+            {
+                if (args.PropertyName == nameof(ChatSession.IsBusy) && !session.IsBusy && session.Items.Any(row => row.Body == "Второй ответ"))
+                {
+                    secondDone.TrySetResult(true);
+                }
+            };
+            session.Draft = "Второй запрос";
+            session.SendCommand.Execute(null);
+            await WithTimeout(secondDone.Task);
+            Assert.Contains(session.Items, row => row.Title == "Arni" && row.Body == "Второй ответ");
+            Assert.Equal(new[] { "Второй ответ" }, fixture.History.Load(second).Where(message => message.Role == "assistant").Select(message => message.Content));
+
+            session.OpenChatCommand.Execute(first);
+            Assert.Equal(first, session.SelectedEntry?.ChatId);
+            Assert.True(session.IsBusy);
+            Assert.Contains(session.Items, row => row.Body == "Первый запрос");
+            var stopped = new TaskCompletionSource<bool>();
+            session.PropertyChanged += (_, args) =>
+            {
+                if (args.PropertyName == nameof(ChatSession.IsBusy) && !session.IsBusy)
+                {
+                    stopped.TrySetResult(true);
+                }
+            };
+            session.StopCommand.Execute(null);
+            await WithTimeout(stopped.Task);
+            var firstMessages = fixture.History.Load(first);
+            Assert.Contains(firstMessages, message => message.Role == "assistant" && message.Content == "Часть ответа");
+            Assert.Equal(new[] { "Второй ответ" }, fixture.History.Load(second).Where(message => message.Role == "assistant").Select(message => message.Content));
         });
 
         [Fact]
@@ -579,6 +747,39 @@ namespace ArniLite.AppTests
                     ? "{\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":\"Читаю файл.\",\"tool_calls\":[{\"id\":\"read-1\",\"type\":\"function\",\"function\":{\"name\":\"read_file\",\"arguments\":\"{\\\"path\\\":\\\"sample.txt\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}"
                     : "{\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":\"Файл прочитан.\"},\"finish_reason\":\"stop\"}]}";
                 return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body, Encoding.UTF8, "application/json") });
+            }
+        }
+
+        private sealed class TwoChatHandler : HttpMessageHandler
+        {
+            private int _posts;
+            public PausingStream Stream { get; } = new PausingStream();
+            public int Posts => _posts;
+
+            protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+            {
+                if (request.Content != null)
+                {
+                    await request.Content.ReadAsStringAsync();
+                }
+
+                var completion = request.RequestUri != null && request.RequestUri.AbsolutePath.EndsWith("/api/chat/completions", StringComparison.Ordinal);
+                if (!completion)
+                {
+                    return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{}", Encoding.UTF8, "application/json") };
+                }
+
+                if (Interlocked.Increment(ref _posts) == 1)
+                {
+                    var streaming = new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(Stream) };
+                    streaming.Content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("text/event-stream");
+                    return streaming;
+                }
+
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent("{\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":\"Второй ответ\"},\"finish_reason\":\"stop\"}]}", Encoding.UTF8, "application/json")
+                };
             }
         }
 

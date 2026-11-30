@@ -19,6 +19,13 @@ namespace ArniLite
         private bool _scrollingToEnd;
         private bool _navigationVisible = true;
         private bool _inspectorVisible;
+        private bool _exit;
+        private bool _balloonShown;
+        private bool _ownTrayIcon;
+        private System.Windows.Forms.NotifyIcon _tray;
+        private System.Windows.Forms.ToolStripMenuItem _openItem;
+        private System.Windows.Forms.ToolStripMenuItem _exitItem;
+        private System.Drawing.Icon _trayIcon;
         private readonly MainViewModel _model;
 
         public MainWindow(OsFacts os, PreferencesStore? preferences = null)
@@ -45,31 +52,185 @@ namespace ArniLite
             }
             _model = new MainViewModel(os, preferences);
             DataContext = _model;
-            _model.Chat.Items.CollectionChanged += ItemsOnCollectionChanged;
+            _model.Chat.PropertyChanged += (_, args) =>
+            {
+                if (args.PropertyName == nameof(ChatSession.Items)) WatchTranscript();
+            };
+            WatchTranscript();
             _model.Chat.TextGrew += OnTextGrew;
             StringCatalog.LanguageChanged += OnLanguageChanged;
+            Microsoft.Win32.SystemEvents.SessionEnding += OnSessionEnding;
             DataObject.AddPastingHandler(Draft, Draft_OnPaste);
             Loaded += (_, _) => { ScrollTranscriptToEnd(); Draft.Focus(); _ = _model.Updates.CheckAutomaticallyAsync(); };
             Closed += (_, _) =>
             {
+                Microsoft.Win32.SystemEvents.SessionEnding -= OnSessionEnding;
+                DisposeTray();
+                _model.Automations.Stop();
                 _model.Chat.Stop();
                 _model.DisposeFeatures();
-                _model.Chat.Items.CollectionChanged -= ItemsOnCollectionChanged;
+                if (_transcriptItems != null) _transcriptItems.CollectionChanged -= ItemsOnCollectionChanged;
                 _model.Chat.TextGrew -= OnTextGrew;
                 StringCatalog.LanguageChanged -= OnLanguageChanged;
                 PreviewPlayer.Release();
             };
         }
 
+        protected override void OnSourceInitialized(System.EventArgs e)
+        {
+            base.OnSourceInitialized(e);
+            var source = System.Windows.Interop.HwndSource.FromHwnd(new System.Windows.Interop.WindowInteropHelper(this).Handle);
+            source?.AddHook(OnWindowMessage);
+        }
+
+        private System.IntPtr OnWindowMessage(System.IntPtr hwnd, int msg, System.IntPtr wParam, System.IntPtr lParam, ref bool handled)
+        {
+            const int queryEndSession = 0x0011;
+            if (msg == queryEndSession) _exit = true;
+            return System.IntPtr.Zero;
+        }
+
+        protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
+        {
+            if (!_exit && IsVisible && _model.Preferences.BackgroundAutomations)
+            {
+                e.Cancel = true;
+                Dispatcher.BeginInvoke(new System.Action(HideToTray));
+                return;
+            }
+
+            base.OnClosing(e);
+        }
+
+        public void Reveal()
+        {
+            if (_tray != null) _tray.Visible = false;
+            Show();
+            if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+            Activate();
+            Draft.Focus();
+        }
+
         private void OnLanguageChanged(object? sender, System.EventArgs e)
         {
             _model.Chat.RefreshLocalization();
             PreviewPlayer.RefreshLocalization();
+            if (_openItem != null) _openItem.Text = StringCatalog.Get("TrayOpen");
+            if (_exitItem != null) _exitItem.Text = StringCatalog.Get("TrayExit");
+        }
+
+        private void OnSessionEnding(object sender, Microsoft.Win32.SessionEndingEventArgs e)
+        {
+            Dispatcher.BeginInvoke(new System.Action(ExitFully));
+        }
+
+        private void HideToTray()
+        {
+            AccountPopup.IsOpen = false;
+            Hide();
+            EnsureTray();
+            _tray.Visible = true;
+            if (_balloonShown) return;
+            _balloonShown = true;
+            _tray.ShowBalloonTip(6000, "Arni", StringCatalog.Get("TrayStillRunning"), System.Windows.Forms.ToolTipIcon.Info);
+        }
+
+        private void EnsureTray()
+        {
+            if (_tray != null) return;
+            _trayIcon = LoadTrayIcon();
+            _openItem = new System.Windows.Forms.ToolStripMenuItem(StringCatalog.Get("TrayOpen"), null, (_, _) => Dispatcher.BeginInvoke(new System.Action(Reveal)));
+            _exitItem = new System.Windows.Forms.ToolStripMenuItem(StringCatalog.Get("TrayExit"), null, (_, _) => Dispatcher.BeginInvoke(new System.Action(ExitFully)));
+            var menu = new System.Windows.Forms.ContextMenuStrip();
+            menu.Items.Add(_openItem);
+            menu.Items.Add(_exitItem);
+            _tray = new System.Windows.Forms.NotifyIcon
+            {
+                Icon = _trayIcon,
+                Text = "Arni",
+                Visible = false,
+                ContextMenuStrip = menu
+            };
+            _tray.MouseClick += (_, args) =>
+            {
+                if (args.Button == System.Windows.Forms.MouseButtons.Left)
+                {
+                    Dispatcher.BeginInvoke(new System.Action(Reveal));
+                }
+            };
+            _tray.DoubleClick += (_, _) => Dispatcher.BeginInvoke(new System.Action(Reveal));
+        }
+
+        private System.Drawing.Icon LoadTrayIcon()
+        {
+            try
+            {
+                var exe = System.Diagnostics.Process.GetCurrentProcess().MainModule.FileName;
+                using (var extracted = System.Drawing.Icon.ExtractAssociatedIcon(exe))
+                {
+                    if (extracted != null)
+                    {
+                        _ownTrayIcon = true;
+                        return (System.Drawing.Icon)extracted.Clone();
+                    }
+                }
+            }
+            catch (System.Exception)
+            {
+            }
+
+            return System.Drawing.SystemIcons.Application;
+        }
+
+        private void ExitFully()
+        {
+            if (_exit) return;
+            _exit = true;
+            DisposeTray();
+            var others = new System.Collections.Generic.List<Window>();
+            foreach (Window window in System.Windows.Application.Current.Windows)
+            {
+                if (!ReferenceEquals(window, this)) others.Add(window);
+            }
+
+            foreach (var window in others) window.Close();
+            Close();
+        }
+
+        private void DisposeTray()
+        {
+            if (_tray == null) return;
+            _tray.Visible = false;
+            var menu = _tray.ContextMenuStrip;
+            _tray.Dispose();
+            menu?.Dispose();
+            _tray = null;
+            _openItem = null;
+            _exitItem = null;
+            if (_ownTrayIcon) _trayIcon?.Dispose();
+            _trayIcon = null;
+            _ownTrayIcon = false;
         }
 
         private void Account_OnClick(object sender, RoutedEventArgs e)
         {
             AccountPopup.IsOpen = !AccountPopup.IsOpen;
+        }
+
+        private void Chats_OnClick(object sender, MouseButtonEventArgs e)
+        {
+            var source = e.OriginalSource as DependencyObject;
+            while (source != null && source is not ListBoxItem)
+            {
+                source = source is Visual || source is System.Windows.Media.Media3D.Visual3D
+                    ? VisualTreeHelper.GetParent(source)
+                    : LogicalTreeHelper.GetParent(source);
+            }
+
+            if (source is ListBoxItem item && item.DataContext is SideEntry entry && entry.CanOpen)
+            {
+                _model.Automations.IsOpen = false;
+            }
         }
 
         private void AccountBilling_OnClick(object sender, RoutedEventArgs e)
@@ -117,6 +278,27 @@ namespace ArniLite
             if (!_model.Dictation.IsInstalled && !_model.Dictation.IsActive)
                 new SettingsWindow(_model, speech: true) { Owner = this }.ShowDialog();
             else if (_model.Dictation.ToggleCommand.CanExecute(null)) _model.Dictation.ToggleCommand.Execute(null);
+        }
+
+        private System.Collections.ObjectModel.ObservableCollection<TranscriptRow> _transcriptItems;
+
+        private void WatchTranscript()
+        {
+            var items = _model.Chat.Items;
+            if (ReferenceEquals(_transcriptItems, items))
+            {
+                return;
+            }
+
+            if (_transcriptItems != null)
+            {
+                _transcriptItems.CollectionChanged -= ItemsOnCollectionChanged;
+            }
+
+            _transcriptItems = items;
+            _transcriptItems.CollectionChanged += ItemsOnCollectionChanged;
+            _stickToBottom = true;
+            ScrollTranscriptToEnd();
         }
 
         private void OnTextGrew()

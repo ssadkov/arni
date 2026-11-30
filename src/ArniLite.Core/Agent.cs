@@ -18,6 +18,7 @@ namespace ArniLite.Core
     {
         public string Role { get; set; } = string.Empty;
         public string Content { get; set; } = string.Empty;
+        public string ModelId { get; set; } = string.Empty;
         public string ToolCallId { get; set; } = string.Empty;
         public List<ToolCallRecord> ToolCalls { get; set; } = new List<ToolCallRecord>();
         public List<ChatImagePart> Images { get; set; }
@@ -241,6 +242,13 @@ namespace ArniLite.Core
                         ToolCallId = call.Id,
                         Content = execution.ContentJson ?? "{}",
                     });
+                    if (execution.Status == "needs_attention")
+                    {
+                        result.Status = "needs_attention";
+                        result.Detail = NeedsAttention;
+                        return result;
+                    }
+
                     if (stopAfterDenial)
                     {
                         result.Status = "completed";
@@ -265,6 +273,9 @@ namespace ArniLite.Core
         /// <summary>Prefix of <see cref="AgentRunResult.Detail"/> when a tool failed twice with the same error; the tool name follows.</summary>
         public const string RepeatedToolFailure = "repeated-tool-failure: ";
 
+        /// <summary>Detail when a background run reaches a tool that would need confirmation.</summary>
+        public const string NeedsAttention = "needs-attention";
+
         /// <summary>Detail of a turn whose model stream ended without a finish event.</summary>
         public const string StreamInterrupted = "The model stream ended before a completed event.";
 
@@ -274,6 +285,24 @@ namespace ArniLite.Core
         private static string FailureText(string contentJson)
         {
             return ToolCallIdField.Replace(contentJson ?? string.Empty, string.Empty);
+        }
+    }
+
+    public static class BackgroundToolPolicy
+    {
+        public static bool IsAllowed(string name, bool hasFolder)
+        {
+            if (string.Equals(name, "web_search", StringComparison.Ordinal))
+            {
+                return true;
+            }
+
+            return hasFolder && IsProjectRead(name);
+        }
+
+        public static bool IsProjectRead(string name)
+        {
+            return name == "list_files" || name == "read_file" || name == "search_text" || name == "read_skill";
         }
     }
 

@@ -20,6 +20,9 @@
                         <TextBlock Text="{local:Loc Agent}" FontWeight="SemiBold" Margin="0,24,0,12" />
                         <CheckBox Content="{local:Loc FreeModelsOnly}" IsChecked="{Binding Chat.FreeOnly}" IsEnabled="{Binding Chat.CanChangeContext}" Margin="0,0,0,12" />
                         <CheckBox Content="{local:Loc SessionTrust}" IsChecked="{Binding Chat.TrustSession}" IsEnabled="{Binding Chat.CanChangeContext}" />
+                        <TextBlock Text="{local:Loc Automations}" FontWeight="SemiBold" Margin="0,24,0,12" />
+                        <CheckBox Content="{local:Loc BackgroundAutomations}" IsChecked="{Binding Preferences.BackgroundAutomations}" />
+                        <TextBlock Text="{local:Loc BackgroundAutomationsHint}" TextWrapping="Wrap" Foreground="#6B7465" Margin="22,6,0,0" />
                         <TextBlock Text="{local:Loc Mcp}" FontWeight="SemiBold" Margin="0,24,0,8" />
                         <TextBlock Text="{local:Loc McpHint}" TextWrapping="Wrap" Margin="0,0,0,8" />
                         <ItemsControl ItemsSource="{Binding Preferences.Servers}" Margin="0,0,0,8">

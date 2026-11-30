@@ -18,35 +18,28 @@ using Newtonsoft.Json.Linq;
 
 namespace ArniLite
 {
-    public sealed class ChatSession : ViewModelBase, IUserApproval, IModelCompletion
+    public sealed partial class ChatSession : ViewModelBase, IUserApproval, IModelCompletion
     {
         private readonly ArniApiClient _api;
         private readonly ITokenStore _tokens;
         private readonly OsFacts _os;
-        private readonly WorkspaceService _workspace = new WorkspaceService();
-        private readonly LocalToolHost _tools;
+        private readonly IProcessRunner _processes;
         private readonly JsonlJournal _journal;
         private readonly ChatHistory _historyStore;
-        private readonly List<ChatMessage> _history = new List<ChatMessage>();
+        private readonly Dictionary<string, ChatLane> _lanes = new Dictionary<string, ChatLane>(StringComparer.OrdinalIgnoreCase);
+        private readonly object _folderFile = new object();
         private readonly SynchronizationContext _ui;
         private readonly string _dataDirectory;
         private readonly Func<string, string?> _selectProjectFolder;
         private readonly DiagnosticLog _diagnostics;
-        private readonly DispatcherTimer _streamTimer;
-        private readonly object _streamGate = new object();
-        private readonly StringBuilder _pendingText = new StringBuilder();
-        private readonly List<TranscriptRow> _streamRows = new List<TranscriptRow>();
         private readonly HashSet<string> _collapsedProjects = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        private CancellationTokenSource? _turnCancellation;
+        private ChatLane _lane;
         private string _search = string.Empty;
         private SideEntry? _selectedEntry;
         private string _filePreviewTitle = string.Empty;
         private string _filePreviewBody = string.Empty;
         private string _filePreviewPath = string.Empty;
         private PreviewKind _previewKind;
-        private TaskCompletionSource<bool> _approval;
-        private TranscriptRow _liveRow;
-        private string _chatId;
         private string _draft = string.Empty;
         private string _projectLabel = "Проекты сохраняются в: не выбрано";
         private string _preview = string.Empty;
@@ -59,16 +52,9 @@ namespace ArniLite
         private CatalogModel _selectedCatalog;
         private string _selectedModel = string.Empty;
         private bool _freeOnly;
-        private bool _permissionVisible;
-        private string _permissionTitle = string.Empty;
-        private string _permissionBody = string.Empty;
         private bool _trust = true;
-        private bool _busy;
         private bool _inputLocked;
-        private string _activity = string.Empty;
-        private bool _showLoader;
         private readonly HttpClient _mcpHttp = new HttpClient { Timeout = Timeout.InfiniteTimeSpan };
-        private McpBundle _mcp;
         private Func<IReadOnlyList<McpEndpoint>> _mcpEndpoints = () => Array.Empty<McpEndpoint>();
         private string _attachmentError = string.Empty;
         private int _pastedImages;
@@ -79,9 +65,8 @@ namespace ArniLite
             _api = api;
             _tokens = tokens;
             _os = os;
+            _processes = processes;
             _ui = SynchronizationContext.Current;
-            _streamTimer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(60) };
-            _streamTimer.Tick += (_, _) => FlushPendingText();
             _dataDirectory = dataDirectory ?? AppPaths.DataDirectory;
             _selectProjectFolder = selectProjectFolder ?? SelectProjectFolder;
             _diagnostics = dataDirectory == null ? DiagnosticLog.Current : new DiagnosticLog(Path.Combine(_dataDirectory, "logs"));
@@ -89,8 +74,8 @@ namespace ArniLite
             _journal = new JsonlJournal(Path.Combine(_dataDirectory, "side-effects.jsonl"));
             _journal.MarkExecutingAsUnknown();
             _historyStore = new ChatHistory(Path.Combine(_dataDirectory, "chats"));
-            _tools = new LocalToolHost(_workspace, processes, _journal, this, _api, () => _tokens.Load());
-            _chatId = _historyStore.CurrentChatId();
+            _lane = CreateLane(_historyStore.CurrentChatId());
+            _lanes[_lane.ChatId] = _lane;
             LoadCurrentChat();
             RestoreRestartDraft();
             RefreshLists();
@@ -99,21 +84,21 @@ namespace ArniLite
             OpenFolderCommand = new ParamCommand(OpenFolder);
             ToggleProjectCommand = new ParamCommand(ToggleProject);
             NewProjectChatCommand = new ParamCommand(NewProjectChat);
-            OpenInExplorerCommand = new RelayCommand(OpenInExplorer, () => !string.IsNullOrEmpty(_workspace.Root));
+            OpenInExplorerCommand = new RelayCommand(OpenInExplorer, () => HasProject);
             OpenProjectFileCommand = new ParamCommand(OpenProjectFile);
             Attachments.CollectionChanged += (_, _) => { Notify(nameof(HasAttachments)); (SendCommand as RelayCommand)?.Raise(); };
             SendCommand = new RelayCommand(async () => await SendAsync(), () => CanChangeContext && _selectedCatalog != null && (!string.IsNullOrWhiteSpace(Draft) || Attachments.Count > 0));
-            NewChatCommand = new RelayCommand(NewChat, () => CanChangeContext);
-            StopCommand = new RelayCommand(Stop, () => _busy);
+            NewChatCommand = new RelayCommand(NewChat, () => CanNavigate);
+            StopCommand = new RelayCommand(StopVisible, () => _lane.Busy);
             ClosePreviewCommand = new RelayCommand(ClosePreview);
-            ChooseFolderCommand = new RelayCommand(() => ChooseFolder(attachToCurrentChat: false), () => CanChangeContext);
+            ChooseFolderCommand = new RelayCommand(() => ChooseFolder(attachToCurrentChat: false), () => CanNavigate);
             AttachFolderCommand = new RelayCommand(() => ChooseFolder(attachToCurrentChat: true), () => CanChangeContext && !HasProject);
-            AllowCommand = new RelayCommand(() => Resolve(true), () => _permissionVisible);
-            DenyCommand = new RelayCommand(() => Resolve(false), () => _permissionVisible);
-            RefreshAccountCommand = new RelayCommand(async () => await LoadAccountAsync(), () => !_accountLoading && CanChangeContext);
+            AllowCommand = new RelayCommand(() => Resolve(true), () => _lane.PermissionVisible);
+            DenyCommand = new RelayCommand(() => Resolve(false), () => _lane.PermissionVisible);
+            RefreshAccountCommand = new RelayCommand(async () => await LoadAccountAsync(), () => !_accountLoading && CanNavigate);
         }
 
-        public ObservableCollection<TranscriptRow> Items { get; } = new ObservableCollection<TranscriptRow>();
+        public ObservableCollection<TranscriptRow> Items => _lane.Items;
         public ObservableCollection<ComposerAttachment> Attachments { get; } = new ObservableCollection<ComposerAttachment>();
         public bool HasAttachments => Attachments.Count > 0;
         public string AttachmentError => _attachmentError.Length == 0 ? string.Empty : StringCatalog.Get(_attachmentError);
@@ -138,21 +123,35 @@ namespace ArniLite
         public ICommand DenyCommand { get; }
         public ICommand RefreshAccountCommand { get; }
         public bool AllowSideEffectsForSession => _trust;
-        public bool IsBusy => _busy;
-        public bool CanChangeContext => !_busy && !_inputLocked;
+        public bool IsBusy => _lane.Busy;
+        public bool HasRunningTurn
+        {
+            get
+            {
+                foreach (var lane in _lanes.Values)
+                {
+                    if (lane.Busy) return true;
+                }
+
+                return false;
+            }
+        }
+        public bool CanNavigate => !_inputLocked;
+        public bool CanChangeContext => CanNavigate && !_lane.Busy;
         public void SetInputLocked(bool value)
         {
             _inputLocked = value;
             Notify(nameof(CanChangeContext));
+            Notify(nameof(CanNavigate));
             foreach (var command in new[] { SendCommand, NewChatCommand, ChooseFolderCommand, AttachFolderCommand }) (command as RelayCommand)?.Raise();
         }
         public void SaveDraftForRestart()
         {
-            if (_busy || _inputLocked) throw new InvalidOperationException("Session is busy.");
-            _historyStore.Rewrite(_chatId, _history);
+            if (HasRunningTurn || _inputLocked) throw new InvalidOperationException("Session is busy.");
+            _historyStore.Rewrite(_lane.ChatId, _lane.History);
             var path = Path.Combine(_dataDirectory, "restart-draft.json");
             var temporary = path + ".tmp";
-            File.WriteAllText(temporary, new JObject { ["chat"] = _chatId, ["text"] = Draft }.ToString(), new UTF8Encoding(false));
+            File.WriteAllText(temporary, new JObject { ["chat"] = _lane.ChatId, ["text"] = Draft }.ToString(), new UTF8Encoding(false));
             if (File.Exists(path)) File.Replace(temporary, path, null); else File.Move(temporary, path);
         }
         private void RestoreRestartDraft()
@@ -164,17 +163,17 @@ namespace ArniLite
                 if (new FileInfo(path).Length <= 1024 * 1024)
                 {
                     var draft = JObject.Parse(File.ReadAllText(path));
-                    if (draft.Value<string>("chat") == _chatId) _draft = draft.Value<string>("text") ?? "";
+                    if (draft.Value<string>("chat") == _lane.ChatId) _draft = draft.Value<string>("text") ?? "";
                 }
                 File.Delete(path);
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is Newtonsoft.Json.JsonException)
             { _diagnostics.Write("restart_draft_failed", exception: ex); }
         }
-        public string ProjectPath => _workspace.Root;
-        public bool HasProject => !string.IsNullOrEmpty(_workspace.Root);
+        public string ProjectPath => _lane.Workspace.Root;
+        public bool HasProject => !string.IsNullOrEmpty(_lane.Workspace.Root);
         public string ProjectName => HasProject
-            ? Path.GetFileName(_workspace.Root.TrimEnd('\\')) + (AgentRules.Exists(_workspace.Root) ? " · AGENTS.md" : string.Empty)
+            ? Path.GetFileName(_lane.Workspace.Root.TrimEnd('\\')) + (AgentRules.Exists(_lane.Workspace.Root) ? " · AGENTS.md" : string.Empty)
             : StringCatalog.Get("NoProject");
 
         public void ConfigureMcp(Func<IReadOnlyList<McpEndpoint>> endpoints)
@@ -185,7 +184,7 @@ namespace ArniLite
         {
             get
             {
-                foreach (var message in _history)
+                foreach (var message in _lane.History)
                 {
                     if (message.Role == "user" && !string.IsNullOrWhiteSpace(message.Content))
                     {
@@ -251,7 +250,10 @@ namespace ArniLite
             Notify(nameof(ChatTitle));
             Notify(nameof(ProjectName));
             foreach (var model in Models) model.RefreshLocalization();
-            foreach (var row in Items) row.RefreshLocalization();
+            foreach (var lane in _lanes.Values)
+            {
+                foreach (var row in lane.Items) row.RefreshLocalization();
+            }
             Notify(nameof(AttachmentError));
             RefreshLists();
         }
@@ -337,7 +339,7 @@ namespace ArniLite
             get => _selectedCatalog;
             set
             {
-                if (!CanChangeContext) return;
+                if (!CanNavigate) return;
                 _selectedCatalog = value;
                 _selectedModel = value?.Id ?? string.Empty;
 
@@ -401,23 +403,11 @@ namespace ArniLite
             NotifyAccount();
         }
 
-        public bool PermissionVisible
-        {
-            get => _permissionVisible;
-            private set { _permissionVisible = value; Notify(nameof(PermissionVisible)); }
-        }
+        public bool PermissionVisible => _lane.PermissionVisible;
 
-        public string PermissionTitle
-        {
-            get => _permissionTitle;
-            private set { _permissionTitle = value; Notify(nameof(PermissionTitle)); }
-        }
+        public string PermissionTitle => _lane.PermissionTitle;
 
-        public string PermissionBody
-        {
-            get => _permissionBody;
-            private set { _permissionBody = value; Notify(nameof(PermissionBody)); Preview = value; }
-        }
+        public string PermissionBody => _lane.PermissionBody;
 
         public bool TrustSession
         {
@@ -425,19 +415,11 @@ namespace ArniLite
             set { _trust = value; Notify(nameof(TrustSession)); }
         }
 
-        public string Activity
-        {
-            get => _activity;
-            private set { _activity = value; Notify(nameof(Activity)); }
-        }
+        public string Activity => _lane.Activity;
 
-        public bool ShowLoader
-        {
-            get => _showLoader;
-            private set { _showLoader = value; Notify(nameof(ShowLoader)); }
-        }
+        public bool ShowLoader => _lane.ShowLoader;
 
-        public bool HasActivity => !string.IsNullOrEmpty(_activity);
+        public bool HasActivity => !string.IsNullOrEmpty(_lane.Activity);
 
         private void ApplyModelFilter()
         {
@@ -471,7 +453,10 @@ namespace ArniLite
             foreach (var model in _catalog) model.HasBonus = _account?.HasBonusFor(model.Id) == true;
         }
 
+        public string AutomationReply { get; private set; } = string.Empty;
         public event System.Action TextGrew;
+        public event EventHandler ChatShown;
+        public event EventHandler<ChatScheduleRequest> ScheduleRequested;
 
         public async Task LoadAccountAsync()
         {
@@ -489,7 +474,7 @@ namespace ArniLite
             try
             {
                 var models = await _api.ListModelsAsync(token, CancellationToken.None).ConfigureAwait(true);
-                if (generation != _accountGeneration || !CanChangeContext) return;
+                if (generation != _accountGeneration || !CanNavigate) return;
                 _catalog.Clear();
                 _catalog.AddRange(models);
                 RefreshModelBonuses();
@@ -550,7 +535,12 @@ namespace ArniLite
             (RefreshAccountCommand as RelayCommand)?.Raise();
         }
 
-        public async Task<ModelTurn> CompleteAsync(IList<ChatMessage> messages, bool withTools, Action<string> onDelta, CancellationToken cancellationToken)
+        public Task<ModelTurn> CompleteAsync(IList<ChatMessage> messages, bool withTools, Action<string> onDelta, CancellationToken cancellationToken)
+        {
+            return CompleteAsync(_lane, messages, withTools, onDelta, cancellationToken);
+        }
+
+        private async Task<ModelTurn> CompleteAsync(ChatLane lane, IList<ChatMessage> messages, bool withTools, Action<string> onDelta, CancellationToken cancellationToken)
         {
             var token = _tokens.Load();
             if (string.IsNullOrEmpty(token))
@@ -558,28 +548,45 @@ namespace ArniLite
                 return new ModelTurn { Error = StringCatalog.Get("SignInFirst"), Done = true, FinishReason = "error" };
             }
 
-            Post(() => SetActivity(StringCatalog.Get("Thinking"), true));
-            var model = string.IsNullOrEmpty(_selectedModel) ? (_selectedCatalog == null ? string.Empty : _selectedCatalog.Id) : _selectedModel;
+            Post(() => SetActivity(lane, StringCatalog.Get("Thinking"), true));
+            var model = lane.ModelId;
             if (string.IsNullOrEmpty(model))
             {
                 return new ModelTurn { Error = StringCatalog.Get("SelectModel"), Done = true, FinishReason = "error" };
             }
 
-            return await _api.CompleteAsync(token, model, "arni-lite:" + _chatId, messages, withTools, onDelta, cancellationToken, _mcp?.ToOpenAiTools()).ConfigureAwait(true);
+            var project = !string.IsNullOrEmpty(lane.Workspace.Root);
+            return await _api.CompleteAsync(token, model, "arni-lite:" + lane.ChatId, messages, withTools, onDelta, cancellationToken, lane.Background ? null : lane.Mcp?.ToOpenAiTools(), lane.Background, project).ConfigureAwait(true);
         }
 
         public Task<bool> ApproveAsync(string title, string body, CancellationToken cancellationToken)
         {
+            return ApproveAsync(_lane, title, body, cancellationToken);
+        }
+
+        private Task<bool> ApproveAsync(ChatLane lane, string title, string body, CancellationToken cancellationToken)
+        {
             var source = new TaskCompletionSource<bool>();
             Post(() =>
             {
-                SetActivity(StringCatalog.Get("WaitingApproval"), false);
-                PermissionTitle = title;
-                PermissionBody = body;
-                PermissionVisible = true;
-                _approval = source;
-                (AllowCommand as RelayCommand)?.Raise();
-                (DenyCommand as RelayCommand)?.Raise();
+                SetActivity(lane, StringCatalog.Get("WaitingApproval"), false);
+                lane.PermissionTitle = title;
+                lane.PermissionBody = body;
+                lane.PermissionVisible = true;
+                lane.Approval = source;
+                if (lane == _lane)
+                {
+                    Preview = body;
+                    Notify(nameof(PermissionTitle));
+                    Notify(nameof(PermissionBody));
+                    Notify(nameof(PermissionVisible));
+                    (AllowCommand as RelayCommand)?.Raise();
+                    (DenyCommand as RelayCommand)?.Raise();
+                }
+                else
+                {
+                    RebuildChatRows();
+                }
             });
             cancellationToken.Register(() => source.TrySetResult(false));
             return source.Task;
@@ -593,11 +600,13 @@ namespace ArniLite
                 return;
             }
 
-            _busy = true;
-            _diagnostics.Write("turn_start", phase: HasProject ? "project" : "general");
-            _turnCancellation = new CancellationTokenSource();
-            _streamTimer.Start();
-            SetActivity(StringCatalog.Get("Thinking"), true);
+            var lane = _lane;
+            lane.Busy = true;
+            lane.ModelId = string.IsNullOrEmpty(_selectedModel) ? (_selectedCatalog == null ? string.Empty : _selectedCatalog.Id) : _selectedModel;
+            _diagnostics.Write("turn_start", phase: string.IsNullOrEmpty(lane.Workspace.Root) ? "general" : "project");
+            lane.TurnCancellation = new CancellationTokenSource();
+            lane.StreamTimer.Start();
+            SetActivity(lane, StringCatalog.Get("Thinking"), true);
             Draft = string.Empty;
             var images = new List<ChatImagePart>();
             foreach (var attachment in Attachments)
@@ -616,57 +625,77 @@ namespace ArniLite
             Attachments.Clear();
             _pastedImages = 0;
             RaiseAll();
+            RebuildChatRows();
+            lane.RunStatus = string.Empty;
             try
             {
-                await OpenMcpAsync(_turnCancellation.Token).ConfigureAwait(true);
-                _tools.UseRemote(_mcp);
-                EnsureSystem();
-                var user = new ChatMessage { Role = "user", Content = text, Images = images.Count == 0 ? null : images };
-                _history.Add(user);
-                _historyStore.Append(_chatId, user);
-                AddRow(user);
-                Notify(nameof(ChatTitle));
-                BindCurrentChatFolder();
+                if (!lane.Background)
+                {
+                    await OpenMcpAsync(lane, lane.TurnCancellation.Token).ConfigureAwait(true);
+                    lane.Tools.UseRemote(lane.Mcp);
+                }
+
+                EnsureSystem(lane);
+                var user = new ChatMessage { Role = "user", Content = text, Images = images.Count == 0 ? null : images, ModelId = lane.ModelId };
+                lane.History.Add(user);
+                _historyStore.Append(lane.ChatId, user);
+                AddRow(lane, user);
+                if (lane == _lane) Notify(nameof(ChatTitle));
+                BindCurrentChatFolder(lane);
                 var orchestrator = new AgentOrchestrator(new SystemClock(), new AgentLimits { MaxModelRounds = 24 });
-                var result = await orchestrator.RunAsync(_history, true, this, new VisibleTools(this, _tools), AppendLive, _turnCancellation.Token).ConfigureAwait(true);
+                IToolExecutor tools = lane.Background
+                    ? new BackgroundToolGate(lane.Tools, !string.IsNullOrEmpty(lane.Workspace.Root))
+                    : lane.Tools;
+                var result = await orchestrator.RunAsync(lane.History, true, lane, new VisibleTools(this, lane, tools), text => AppendLive(lane, text), lane.TurnCancellation.Token).ConfigureAwait(true);
+                lane.RunStatus = result.Status ?? string.Empty;
                 _diagnostics.Write("turn_complete", phase: result.Status);
-                FlushPendingText();
-                PersistNewMessages();
+                FlushPendingText(lane);
+                PersistNewMessages(lane);
                 if (!string.IsNullOrEmpty(result.Detail))
                 {
                     RejectUnavailableModel(result.Detail);
-                    Items.Add(new TranscriptRow("Состояние", Explain(result.Detail), false));
+                    lane.Items.Add(new TranscriptRow("Состояние", Explain(result.Detail), false));
                 }
 
-                BindCurrentChatFolder();
+                BindCurrentChatFolder(lane);
                 RefreshLists();
             }
             catch (OperationCanceledException)
             {
                 _diagnostics.Write("turn_cancelled");
-                PreservePartialReply();
-                Items.Add(new TranscriptRow("Остановлено", StringCatalog.Get("TurnStopped"), false));
+                PreservePartialReply(lane);
+                lane.Items.Add(new TranscriptRow("Остановлено", StringCatalog.Get("TurnStopped"), false));
                 RefreshLists();
             }
             catch (Exception ex)
             {
                 _diagnostics.Write("turn_failed", exception: ex, httpStatus: (ex as ApiCallException)?.StatusCode);
-                PreservePartialReply();
+                PreservePartialReply(lane);
                 RejectUnavailableModel(ex.Message);
-                Items.Add(new TranscriptRow("Ошибка", ApiErrorText.ForUser(ex.Message), false));
+                lane.Items.Add(new TranscriptRow("Ошибка", ApiErrorText.ForUser(ex.Message), false));
             }
             finally
             {
-                _tools.UseRemote(null);
-                CloseMcp();
-                _streamTimer.Stop();
-                lock (_streamGate) _pendingText.Clear();
-                _turnCancellation?.Dispose();
-                _turnCancellation = null;
-                _liveRow = null;
-                _busy = false;
-                PermissionVisible = false;
-                SetActivity(string.Empty, false);
+                lane.Tools.UseRemote(null);
+                CloseMcp(lane);
+                lane.StreamTimer.Stop();
+                lock (lane.StreamGate) lane.PendingText.Clear();
+                lane.TurnCancellation?.Dispose();
+                lane.TurnCancellation = null;
+                lane.LiveRow = null;
+                lane.Busy = false;
+                lane.PermissionVisible = false;
+                SetActivity(lane, string.Empty, false);
+                if (lane != _lane)
+                {
+                    _lanes.Remove(lane.ChatId);
+                }
+                else
+                {
+                    Notify(nameof(PermissionVisible));
+                    Preview = string.Empty;
+                }
+
                 RaiseAll();
                 RefreshLists();
                 _ = RefreshAccountAsync();
@@ -687,74 +716,74 @@ namespace ArniLite
             Notify(nameof(ModelStatus));
         }
 
-        private void PersistNewMessages()
+        private void PersistNewMessages(ChatLane lane)
         {
-            foreach (var row in _streamRows) Items.Remove(row);
-            _streamRows.Clear();
-            _liveRow = null;
+            foreach (var row in lane.StreamRows) lane.Items.Remove(row);
+            lane.StreamRows.Clear();
+            lane.LiveRow = null;
 
-            var stored = _historyStore.Load(_chatId).Count;
-            for (var i = stored; i < _history.Count; i++)
+            var stored = _historyStore.Load(lane.ChatId).Count;
+            for (var i = stored; i < lane.History.Count; i++)
             {
-                _historyStore.Append(_chatId, _history[i]);
-                if (_history[i].Role == "tool")
+                _historyStore.Append(lane.ChatId, lane.History[i]);
+                if (lane.History[i].Role == "tool")
                 {
                     continue;
                 }
 
-                if (_history[i].Role != "user")
+                if (lane.History[i].Role != "user")
                 {
-                    AddRow(_history[i]);
+                    AddRow(lane, lane.History[i]);
                 }
             }
         }
 
-        private void PreservePartialReply()
+        private void PreservePartialReply(ChatLane lane)
         {
-            FlushPendingText();
-            if (_liveRow != null && _liveRow.Body.Length > 0)
+            FlushPendingText(lane);
+            if (lane.LiveRow != null && lane.LiveRow.Body.Length > 0)
             {
-                var last = _history.Count > 0 ? _history[_history.Count - 1] : null;
-                if (last == null || last.Role != "assistant" || last.Content != _liveRow.Body)
+                var last = lane.History.Count > 0 ? lane.History[lane.History.Count - 1] : null;
+                if (last == null || last.Role != "assistant" || last.Content != lane.LiveRow.Body)
                 {
-                    _history.Add(new ChatMessage { Role = "assistant", Content = _liveRow.Body });
+                    lane.History.Add(new ChatMessage { Role = "assistant", Content = lane.LiveRow.Body });
                 }
             }
 
-            try { PersistNewMessages(); }
-            catch (IOException ex) { Items.Add(new TranscriptRow("История не сохранена", ex.Message, false)); }
-            catch (UnauthorizedAccessException ex) { Items.Add(new TranscriptRow("История не сохранена", ex.Message, false)); }
+            try { PersistNewMessages(lane); }
+            catch (IOException ex) { lane.Items.Add(new TranscriptRow("История не сохранена", ex.Message, false)); }
+            catch (UnauthorizedAccessException ex) { lane.Items.Add(new TranscriptRow("История не сохранена", ex.Message, false)); }
         }
 
-        private void EnsureSystem()
+        private void EnsureSystem(ChatLane lane)
         {
-            var text = SystemText();
-            if (_history.Count == 0)
+            var text = SystemText(lane);
+            if (lane.History.Count == 0)
             {
                 var message = new ChatMessage { Role = "system", Content = text };
-                _history.Add(message);
-                _historyStore.Append(_chatId, message);
+                lane.History.Add(message);
+                _historyStore.Append(lane.ChatId, message);
                 return;
             }
 
-            if (_history[0].Role == "system")
+            if (lane.History[0].Role == "system")
             {
-                if (_history[0].Content != text)
+                if (lane.History[0].Content != text)
                 {
-                    _history[0].Content = text;
-                    _historyStore.Rewrite(_chatId, _history);
+                    lane.History[0].Content = text;
+                    _historyStore.Rewrite(lane.ChatId, lane.History);
                 }
 
                 return;
             }
 
-            _history.Insert(0, new ChatMessage { Role = "system", Content = text });
-            _historyStore.Rewrite(_chatId, _history);
+            lane.History.Insert(0, new ChatMessage { Role = "system", Content = text });
+            _historyStore.Rewrite(lane.ChatId, lane.History);
         }
 
-        private string SystemText()
+        private string SystemText(ChatLane lane)
         {
-            var project = string.IsNullOrEmpty(_workspace.Root) ? "не выбрана" : _workspace.Root;
+            var project = string.IsNullOrEmpty(lane.Workspace.Root) ? "не выбрана" : lane.Workspace.Root;
             return "Ты Arni на Windows " + _os.Description + ".\n"
                 + "Ты работаешь как агент. Если на вопрос можно ответить без инструментов, отвечай сразу. Подключённые функции MCP — это уже доступные инструменты: вызывай их, а не отказывайся и не ищи протокол MCP через интернет или powershell. Для работы с файлами проекта нужна выбранная папка.\n"
                 + "Рабочая папка проекта: " + project + ". Инструменты файлов видят только её.\n"
@@ -771,20 +800,20 @@ namespace ArniLite
                 + "Если своих данных для заполнения нет, оставь пометку «уточнить», не выдумывай биографию.\n"
                 + "Когда пользователь просит остановиться после отчёта, остановись.\n"
                 + "Если в корне проекта есть AGENTS.md, эти правила обязательны.\n"
-                + ReadAgents()
-                + SkillCatalog.Prompt(_workspace.Root)
-                + (_mcp == null ? string.Empty : _mcp.PromptLine())
+                + ReadAgents(lane)
+                + SkillCatalog.Prompt(lane.Workspace.Root)
+                + (lane.Mcp == null ? string.Empty : lane.Mcp.PromptLine())
                 + "Для свободного места на диске и файлов вне проекта используй powershell. Системные папки Windows не анализируй. Ничего не удаляй и не перемещай в таком отчёте.";
         }
 
-        private string ReadAgents()
+        private string ReadAgents(ChatLane lane)
         {
-            return AgentRules.Read(_workspace.Root);
+            return AgentRules.Read(lane.Workspace.Root);
         }
 
-        private async Task OpenMcpAsync(CancellationToken cancellationToken)
+        private async Task OpenMcpAsync(ChatLane lane, CancellationToken cancellationToken)
         {
-            CloseMcp();
+            CloseMcp(lane);
             IReadOnlyList<McpEndpoint> endpoints;
             try
             {
@@ -838,14 +867,14 @@ namespace ArniLite
 
             if (sessions.Count > 0)
             {
-                _mcp = McpBundle.Combine(sessions);
+                lane.Mcp = McpBundle.Combine(sessions);
             }
         }
 
-        private void CloseMcp()
+        private void CloseMcp(ChatLane lane)
         {
-            var session = _mcp;
-            _mcp = null;
+            var session = lane.Mcp;
+            lane.Mcp = null;
             if (session == null)
             {
                 return;
@@ -854,39 +883,140 @@ namespace ArniLite
             _ = session.CloseAsync();
         }
 
-        private void AppendLive(string text)
+        private void AppendLive(ChatLane lane, string text)
         {
-            lock (_streamGate) _pendingText.Append(text);
+            lock (lane.StreamGate) lane.PendingText.Append(text);
         }
 
-        private void FlushPendingText()
+        private void FlushPendingText(ChatLane lane)
         {
             string text;
-            lock (_streamGate)
+            lock (lane.StreamGate)
             {
-                if (_pendingText.Length == 0) return;
-                text = _pendingText.ToString();
-                _pendingText.Clear();
+                if (lane.PendingText.Length == 0) return;
+                text = lane.PendingText.ToString();
+                lane.PendingText.Clear();
             }
 
-            if (_liveRow == null)
+            if (lane.LiveRow == null)
             {
-                _liveRow = new TranscriptRow("Arni", string.Empty, false);
-                _streamRows.Add(_liveRow);
-                Items.Add(_liveRow);
+                lane.LiveRow = new TranscriptRow("Arni", string.Empty, false);
+                lane.StreamRows.Add(lane.LiveRow);
+                lane.Items.Add(lane.LiveRow);
             }
 
-            _liveRow.Append(text);
-            SetActivity(StringCatalog.Get("Streaming"), true);
-            TextGrew?.Invoke();
+            lane.LiveRow.Append(text);
+            SetActivity(lane, StringCatalog.Get("Streaming"), true);
+            if (lane == _lane) TextGrew?.Invoke();
         }
 
         public void Stop()
         {
-            _turnCancellation?.Cancel();
+            var lanes = new List<ChatLane>(_lanes.Values);
+            foreach (var lane in lanes)
+            {
+                lane.TurnCancellation?.Cancel();
+            }
         }
 
-        private void AddRow(ChatMessage message)
+        private void StopVisible()
+        {
+            _lane.TurnCancellation?.Cancel();
+        }
+
+        public async Task<string> RunAutomationPromptAsync(string prompt, string folder, string modelId, CancellationToken cancellationToken)
+        {
+            if (string.IsNullOrWhiteSpace(prompt))
+            {
+                return "empty";
+            }
+
+            if (!CanNavigate)
+            {
+                return "busy";
+            }
+
+            try
+            {
+                if (string.IsNullOrWhiteSpace(folder))
+                {
+                    StartChat(null);
+                }
+                else
+                {
+                    var probe = new WorkspaceService();
+                    probe.SetRoot(folder);
+                    StartChat(folder);
+                }
+
+                var lane = _lane;
+                lane.Background = true;
+                using var stop = cancellationToken.Register(() => lane.TurnCancellation?.Cancel());
+
+                if (!string.IsNullOrWhiteSpace(modelId))
+                {
+                    CatalogModel match = null;
+                    foreach (var model in Models)
+                    {
+                        if (model.Id == modelId)
+                        {
+                            match = model;
+                            break;
+                        }
+                    }
+
+                    if (match != null)
+                    {
+                        SelectedCatalog = match;
+                    }
+                    else
+                    {
+                        SelectedModel = modelId;
+                    }
+                }
+
+                Draft = prompt.Trim();
+                AutomationReply = string.Empty;
+                try
+                {
+                    await SendAsync().ConfigureAwait(true);
+                    if (cancellationToken.IsCancellationRequested)
+                    {
+                        return "stopped";
+                    }
+
+                    AutomationReply = LastAssistant(lane);
+                    return lane.RunStatus == "needs_attention" ? "attention" : string.Empty;
+                }
+                finally
+                {
+                    lane.Background = false;
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                return "stopped";
+            }
+            catch (Exception ex)
+            {
+                return ex.Message;
+            }
+        }
+
+        private static string LastAssistant(ChatLane lane)
+        {
+            for (var i = lane.History.Count - 1; i >= 0; i--)
+            {
+                if (lane.History[i].Role == "assistant")
+                {
+                    return lane.History[i].Content ?? string.Empty;
+                }
+            }
+
+            return string.Empty;
+        }
+
+        private void AddRow(ChatLane lane, ChatMessage message)
         {
             if (message.Role == "system")
             {
@@ -898,18 +1028,18 @@ namespace ArniLite
                 var imagePath = SavedImagePath(message.Content);
                 if (imagePath.Length > 0)
                 {
-                    Items.Add(new TranscriptRow("generate_image", "[" + Path.GetFileName(imagePath) + "](" + imagePath + ")", false));
+                    lane.Items.Add(new TranscriptRow("generate_image", "[" + Path.GetFileName(imagePath) + "](" + imagePath + ")", false));
                     return;
                 }
 
                 var webResults = WebResultText(message.Content);
                 if (webResults.Length > 0)
                 {
-                    Items.Add(new TranscriptRow("web_search", webResults, false));
+                    lane.Items.Add(new TranscriptRow("web_search", webResults, false));
                     return;
                 }
 
-                Items.Add(new TranscriptRow("Результат", PresentTool(message.Content), true));
+                lane.Items.Add(new TranscriptRow("Результат", PresentTool(message.Content), true));
                 return;
             }
 
@@ -920,10 +1050,12 @@ namespace ArniLite
                 for (var i = 0; i < message.ToolCalls.Count; i++)
                 {
                     var call = message.ToolCalls[i];
-                    Items.Add(new TranscriptRow(call.Name, call.ArgumentsJson, true));
+                    lane.Items.Add(new TranscriptRow(call.Name, call.ArgumentsJson, true));
                 }
             }
 
+            var schedule = message.Role == "user" && !string.IsNullOrWhiteSpace(message.Content);
+            var scheduled = false;
             for (var i = 0; i < parts.Count; i++)
             {
                 if (parts[i].Text.Length == 0)
@@ -931,40 +1063,73 @@ namespace ArniLite
                     continue;
                 }
 
-                Items.Add(new TranscriptRow(title, parts[i].Text, parts[i].IsCode, ResponseCopy.Text(message.Content, parts[i].IsCode, parts[i].Text)));
+                Action repeat = null;
+                if (schedule && !scheduled)
+                {
+                    var prompt = message.Content;
+                    var modelId = message.ModelId;
+                    var owner = lane;
+                    repeat = () => ScheduleRequested?.Invoke(this, new ChatScheduleRequest(prompt, owner.Workspace.Root, modelId));
+                    scheduled = true;
+                }
+
+                lane.Items.Add(new TranscriptRow(title, parts[i].Text, parts[i].IsCode, ResponseCopy.Text(message.Content, parts[i].IsCode, parts[i].Text), repeat));
             }
         }
 
         private void NewChat()
         {
-            if (!CanChangeContext)
+            if (!CanNavigate)
             {
                 return;
             }
 
-            _workspace.ClearRoot();
-            StartChat();
+            StartChat(null);
         }
 
-        private void StartChat()
+        private void StartChat(string root)
         {
-            _chatId = _historyStore.NewChat();
-            BindCurrentChatFolder();
+            var previousId = _lane.ChatId;
+            ChatLane lane = null;
+            try
+            {
+                lane = CreateLane(_historyStore.NewChat());
+                if (!string.IsNullOrEmpty(root))
+                {
+                    lane.Workspace.SetRoot(root);
+                }
+            }
+            catch
+            {
+                lane?.StreamTimer.Stop();
+                File.WriteAllText(Path.Combine(_dataDirectory, "chats", "current.txt"), previousId);
+                throw;
+            }
+
+            LeaveVisible();
+            _lane = lane;
+            _lanes[lane.ChatId] = lane;
+            if (!string.IsNullOrEmpty(root))
+            {
+                BindCurrentChatFolder(lane);
+            }
+
             Draft = string.Empty;
             LoadCurrentChat();
+            PublishLane();
             RefreshLists();
+            ChatShown?.Invoke(this, EventArgs.Empty);
         }
 
         private void NewProjectChat(object parameter)
         {
-            if (!CanChangeContext) return;
+            if (!CanNavigate) return;
             var path = parameter as string;
             if (string.IsNullOrEmpty(path)) { NewChat(); return; }
             try
             {
-                _workspace.SetRoot(path);
                 _collapsedProjects.Remove(path);
-                StartChat();
+                StartChat(path);
             }
             catch (Exception ex) { Items.Add(new TranscriptRow("Проект", ex.Message, false)); }
         }
@@ -979,20 +1144,44 @@ namespace ArniLite
         private void OpenChat(object parameter)
         {
             var id = parameter as string;
-            if (!CanChangeContext || string.IsNullOrEmpty(id) || id == _chatId)
+            if (!CanNavigate || string.IsNullOrEmpty(id))
             {
                 return;
             }
 
-            _chatId = id;
+            ChatShown?.Invoke(this, EventArgs.Empty);
+            if (id == _lane.ChatId)
+            {
+                return;
+            }
+
+            LeaveVisible();
             File.WriteAllText(Path.Combine(_dataDirectory, "chats", "current.txt"), id);
-            LoadCurrentChat();
+            if (!_lanes.TryGetValue(id, out var lane))
+            {
+                lane = CreateLane(id);
+                _lanes[id] = lane;
+                _lane = lane;
+                LoadCurrentChat();
+            }
+            else
+            {
+                _lane = lane;
+                Attachments.Clear();
+                _pastedImages = 0;
+                SetAttachmentError(string.Empty);
+                ClosePreview();
+                Preview = lane.PermissionVisible ? lane.PermissionBody : string.Empty;
+                RefreshProjectContext();
+            }
+
+            PublishLane();
             RebuildChatRows();
         }
 
         private void OpenFolder(object parameter)
         {
-            if (!CanChangeContext) return;
+            if (!CanNavigate) return;
             var path = parameter as string;
             if (string.IsNullOrEmpty(path) || !Directory.Exists(path))
             {
@@ -1021,36 +1210,42 @@ namespace ArniLite
 
         private void LoadCurrentChat()
         {
-            _history.Clear();
-            _streamRows.Clear();
-            Items.Clear();
+            _lane.History.Clear();
+            _lane.StreamRows.Clear();
+            _lane.Items.Clear();
+            _lane.LiveRow = null;
             Attachments.Clear();
             _pastedImages = 0;
             SetAttachmentError(string.Empty);
-            _liveRow = null;
             Preview = string.Empty;
             ClosePreview();
-            _workspace.ClearRoot();
+            var kept = _lane.Workspace.Root;
+            _lane.Workspace.ClearRoot();
             var map = ReadChatFolders();
-            if (map.TryGetValue(_chatId, out var folder))
+            if (map.TryGetValue(_lane.ChatId, out var folder))
             {
-                try { _workspace.SetRoot(folder); }
-                catch (Exception) { Items.Add(new TranscriptRow("Проект недоступен", StringCatalog.Get("ProjectUnavailableDetail", folder), false)); }
+                try { _lane.Workspace.SetRoot(folder); }
+                catch (Exception) { _lane.Items.Add(new TranscriptRow("Проект недоступен", StringCatalog.Get("ProjectUnavailableDetail", folder), false)); }
+            }
+            else if (!string.IsNullOrEmpty(kept))
+            {
+                try { _lane.Workspace.SetRoot(kept); }
+                catch (Exception) { _lane.Items.Add(new TranscriptRow("Проект недоступен", StringCatalog.Get("ProjectUnavailableDetail", kept), false)); }
             }
 
             RefreshProjectContext();
-            foreach (var message in _historyStore.Load(_chatId))
+            foreach (var message in _historyStore.Load(_lane.ChatId))
             {
-                _history.Add(message);
-                AddRow(message);
+                _lane.History.Add(message);
+                AddRow(_lane, message);
             }
             Notify(nameof(ChatTitle));
         }
 
         private void RefreshProjectContext()
         {
-            if (HasProject) RememberFolder(_workspace.Root);
-            ProjectLabel = HasProject ? "Проект: " + _workspace.Root : "Чат без доступа к проекту";
+            if (HasProject) RememberFolder(_lane.Workspace.Root);
+            ProjectLabel = HasProject ? "Проект: " + _lane.Workspace.Root : "Чат без доступа к проекту";
             Notify(nameof(ProjectPath));
             Notify(nameof(ProjectName));
             Notify(nameof(HasProject));
@@ -1067,8 +1262,8 @@ namespace ArniLite
                 Chats.Add(chat);
             }
             var hasCurrent = false;
-            foreach (var chat in Chats) if (chat.Id == _chatId) hasCurrent = true;
-            if (!hasCurrent) Chats.Insert(0, new ChatSummary { Id = _chatId, Title = StringCatalog.Get("NewChat"), Updated = DateTime.Now });
+            foreach (var chat in Chats) if (chat.Id == _lane.ChatId) hasCurrent = true;
+            if (!hasCurrent) Chats.Insert(0, new ChatSummary { Id = _lane.ChatId, Title = StringCatalog.Get("NewChat"), Updated = DateTime.Now });
 
             Folders.Clear();
             var folderFile = Path.Combine(_dataDirectory, "folders.txt");
@@ -1135,24 +1330,27 @@ namespace ArniLite
                 if (_search.Length == 0 && _collapsedProjects.Contains(key)) continue;
                 foreach (var chat in visible)
                 {
-                    ChatRows.Add(new SideEntry { Title = chat.Title, ChatId = chat.Id, ProjectPath = key });
+                    var running = _lanes.TryGetValue(chat.Id, out var lane) && lane.Busy;
+                    ChatRows.Add(new SideEntry { Title = chat.Title, ChatId = chat.Id, ProjectPath = key, IsRunning = running });
                 }
             }
             _selectedEntry = null;
-            foreach (var row in ChatRows) if (row.ChatId == _chatId) _selectedEntry = row;
+            foreach (var row in ChatRows) if (row.ChatId == _lane.ChatId) _selectedEntry = row;
             Notify(nameof(SelectedEntry));
         }
 
-        private void BindCurrentChatFolder()
+        private void BindCurrentChatFolder(ChatLane lane)
         {
-            if (string.IsNullOrEmpty(_chatId) || string.IsNullOrEmpty(_workspace.Root))
+            if (lane == null || string.IsNullOrEmpty(lane.ChatId) || string.IsNullOrEmpty(lane.Workspace.Root))
             {
                 return;
             }
 
+            lock (_folderFile)
+            {
             var map = ReadChatFolders();
-            if (map.TryGetValue(_chatId, out var existing) && existing == _workspace.Root) return;
-            map[_chatId] = _workspace.Root;
+            if (map.TryGetValue(lane.ChatId, out var existing) && existing == lane.Workspace.Root) return;
+            map[lane.ChatId] = lane.Workspace.Root;
             var lines = new List<string>();
             foreach (var pair in map)
             {
@@ -1161,6 +1359,7 @@ namespace ArniLite
 
             Directory.CreateDirectory(_dataDirectory);
             ReplaceFolderList(Path.Combine(_dataDirectory, "chat-folders.txt"), lines);
+            }
         }
 
         private static void ReplaceFolderList(string path, IEnumerable<string> lines)
@@ -1194,14 +1393,14 @@ namespace ArniLite
         private void RefreshProjectFiles()
         {
             ProjectFiles.Clear();
-            if (string.IsNullOrEmpty(_workspace.Root) || !Directory.Exists(_workspace.Root))
+            if (string.IsNullOrEmpty(_lane.Workspace.Root) || !Directory.Exists(_lane.Workspace.Root))
             {
                 return;
             }
 
             try
             {
-                foreach (var entry in Directory.EnumerateFileSystemEntries(_workspace.Root))
+                foreach (var entry in Directory.EnumerateFileSystemEntries(_lane.Workspace.Root))
                 {
                     if (ProjectFiles.Count >= 80) break;
 
@@ -1221,18 +1420,18 @@ namespace ArniLite
 
         private void OpenInExplorer()
         {
-            if (string.IsNullOrEmpty(_workspace.Root))
+            if (string.IsNullOrEmpty(_lane.Workspace.Root))
             {
                 return;
             }
 
-            System.Diagnostics.Process.Start("explorer.exe", "\"" + _workspace.Root + "\"");
+            System.Diagnostics.Process.Start("explorer.exe", "\"" + _lane.Workspace.Root + "\"");
         }
 
         private void OpenProjectFile(object parameter)
         {
             var label = parameter as string;
-            if (string.IsNullOrWhiteSpace(label) || string.IsNullOrEmpty(_workspace.Root))
+            if (string.IsNullOrWhiteSpace(label) || string.IsNullOrEmpty(_lane.Workspace.Root))
             {
                 return;
             }
@@ -1243,7 +1442,7 @@ namespace ArniLite
                 return;
             }
 
-            if (!WorkspacePath.TryCombine(_workspace.Root, name, out var full, out var error))
+            if (!WorkspacePath.TryCombine(_lane.Workspace.Root, name, out var full, out var error))
             {
                 Items.Add(new TranscriptRow("Файл", error, false));
                 return;
@@ -1263,11 +1462,11 @@ namespace ArniLite
                 if (Directory.Exists(full)) _filePreviewBody = StringCatalog.Get("FolderPreviewHelp");
                 else
                 {
-                    full = _workspace.ResolveFile(name);
+                    full = _lane.Workspace.ResolveFile(name);
                     _previewKind = PreviewPolicy.Classify(full);
                     if (_previewKind != PreviewKind.Text) _filePreviewPath = full;
                     else _filePreviewBody = new FileInfo(full).Length > 1024 * 1024
-                        ? StringCatalog.Get("FileTooLarge") : _workspace.Read(name, 1, 500).Text;
+                        ? StringCatalog.Get("FileTooLarge") : _lane.Workspace.Read(name, 1, 500).Text;
                 }
                 _diagnostics.Write("preview_open", phase: _previewKind.ToString());
             }
@@ -1337,7 +1536,14 @@ namespace ArniLite
 
         private void ChooseFolder(bool attachToCurrentChat)
         {
-            if (!CanChangeContext || (attachToCurrentChat && HasProject)) return;
+            if (attachToCurrentChat)
+            {
+                if (!CanChangeContext || HasProject) return;
+            }
+            else if (!CanNavigate)
+            {
+                return;
+            }
 
             try
             {
@@ -1357,41 +1563,50 @@ namespace ArniLite
         private void AttachFolder(string path)
         {
             if (!CanChangeContext || HasProject) return;
-            _workspace.SetRoot(path);
+            _lane.Workspace.SetRoot(path);
             try
             {
-                if (!File.Exists(_historyStore.ChatPath(_chatId)))
-                    _historyStore.Rewrite(_chatId, _history);
-                BindCurrentChatFolder();
+                if (!File.Exists(_historyStore.ChatPath(_lane.ChatId)))
+                    _historyStore.Rewrite(_lane.ChatId, _lane.History);
+                BindCurrentChatFolder(_lane);
             }
             catch
             {
-                _workspace.ClearRoot();
+                _lane.Workspace.ClearRoot();
                 throw;
             }
 
-            _collapsedProjects.Remove(_workspace.Root);
+            _collapsedProjects.Remove(_lane.Workspace.Root);
             RefreshProjectContext();
             RebuildChatRows();
         }
 
         private void Resolve(bool allowed)
         {
-            PermissionVisible = false;
+            _lane.PermissionVisible = false;
+            Notify(nameof(PermissionVisible));
             if (allowed)
             {
-                SetActivity(StringCatalog.Get("AllowedRunning"), true);
+                SetActivity(_lane, StringCatalog.Get("AllowedRunning"), true);
             }
 
-            _approval?.TrySetResult(allowed);
-            _approval = null;
+            _lane.Approval?.TrySetResult(allowed);
+            _lane.Approval = null;
+            Preview = string.Empty;
             RaiseAll();
         }
 
-        private void SetActivity(string text, bool loader)
+        private void SetActivity(ChatLane lane, string text, bool loader)
         {
-            Activity = text ?? string.Empty;
-            ShowLoader = loader && Activity.Length > 0;
+            lane.Activity = text ?? string.Empty;
+            lane.ShowLoader = loader && lane.Activity.Length > 0;
+            if (lane != _lane)
+            {
+                return;
+            }
+
+            Notify(nameof(Activity));
+            Notify(nameof(ShowLoader));
             Notify(nameof(HasActivity));
         }
 
@@ -1426,6 +1641,11 @@ namespace ArniLite
             if (detail.StartsWith(AgentOrchestrator.RepeatedToolFailure, StringComparison.Ordinal))
             {
                 return StringCatalog.Get("RepeatedToolFailure", detail.Substring(AgentOrchestrator.RepeatedToolFailure.Length));
+            }
+
+            if (detail == AgentOrchestrator.NeedsAttention)
+            {
+                return StringCatalog.Get("AutomationNeedsAttentionDetail");
             }
 
             return detail;
@@ -1529,45 +1749,74 @@ namespace ArniLite
             }
         }
 
-        private void ShowTool(ToolCallRecord call, ToolExecution result)
+        private void ShowTool(ChatLane lane, ToolCallRecord call, ToolExecution result)
         {
-            FlushPendingText();
-            _liveRow = null;
-            SetActivity(result.Status == "completed" ? StringCatalog.Get("ToolDone") : StringCatalog.Get("ToolFinished", result.Status), true);
+            FlushPendingText(lane);
+            lane.LiveRow = null;
+            SetActivity(lane, result.Status == "completed" ? StringCatalog.Get("ToolDone") : StringCatalog.Get("ToolFinished", result.Status), true);
             var imagePath = SavedImagePath(result.ContentJson);
             var webResults = call.Name == "web_search" ? WebResultText(result.ContentJson) : string.Empty;
             if (call.Name == "generate_image" && result.Status == "completed" && imagePath.Length > 0)
             {
-                Items.Add(new TranscriptRow(call.Name, "[" + Path.GetFileName(imagePath) + "](" + imagePath + ")", false));
+                lane.Items.Add(new TranscriptRow(call.Name, "[" + Path.GetFileName(imagePath) + "](" + imagePath + ")", false));
             }
             else if (webResults.Length > 0)
             {
-                Items.Add(new TranscriptRow(call.Name, webResults, false));
+                lane.Items.Add(new TranscriptRow(call.Name, webResults, false));
             }
             else
             {
-                Items.Add(new TranscriptRow(call.Name, PresentTool(result.ContentJson), true));
+                lane.Items.Add(new TranscriptRow(call.Name, PresentTool(result.ContentJson), true));
             }
-            RefreshProjectFiles();
-            TextGrew?.Invoke();
+            if (lane == _lane) RefreshProjectFiles();
+            if (lane == _lane) TextGrew?.Invoke();
+        }
+
+        private sealed class BackgroundToolGate : IToolExecutor
+        {
+            private readonly IToolExecutor _inner;
+            private readonly bool _folder;
+
+            public BackgroundToolGate(IToolExecutor inner, bool folder)
+            {
+                _inner = inner;
+                _folder = folder;
+            }
+
+            public Task<ToolExecution> ExecuteAsync(string turnId, int round, ToolCallRecord call, CancellationToken cancellationToken)
+            {
+                if (BackgroundToolPolicy.IsAllowed(call.Name, _folder))
+                {
+                    return _inner.ExecuteAsync(turnId, round, call, cancellationToken);
+                }
+
+                return Task.FromResult(new ToolExecution
+                {
+                    Status = "needs_attention",
+                    SideEffect = true,
+                    ContentJson = "{\"schema_version\":1,\"status\":\"needs_attention\",\"result\":{\"message\":\"This background run cannot ask for confirmation or use that tool.\"}}",
+                });
+            }
         }
 
         private sealed class VisibleTools : IToolExecutor
         {
             private readonly ChatSession _session;
+            private readonly ChatLane _lane;
             private readonly IToolExecutor _inner;
 
-            public VisibleTools(ChatSession session, IToolExecutor inner)
+            public VisibleTools(ChatSession session, ChatLane lane, IToolExecutor inner)
             {
                 _session = session;
+                _lane = lane;
                 _inner = inner;
             }
 
             public async Task<ToolExecution> ExecuteAsync(string turnId, int round, ToolCallRecord call, CancellationToken cancellationToken)
             {
-                _session.Post(() => _session.SetActivity(StringCatalog.Get("ToolRunning", call.Name), true));
+                _session.Post(() => _session.SetActivity(_lane, StringCatalog.Get("ToolRunning", call.Name), true));
                 var result = await _inner.ExecuteAsync(turnId, round, call, cancellationToken).ConfigureAwait(false);
-                _session.Post(() => _session.ShowTool(call, result));
+                _session.Post(() => _session.ShowTool(_lane, call, result));
                 return result;
             }
         }
@@ -1587,7 +1836,9 @@ namespace ArniLite
         private void RaiseAll()
         {
             Notify(nameof(IsBusy));
+            Notify(nameof(HasRunningTurn));
             Notify(nameof(CanChangeContext));
+            Notify(nameof(CanNavigate));
             (RefreshAccountCommand as RelayCommand)?.Raise();
             (StopCommand as RelayCommand)?.Raise();
             (SendCommand as RelayCommand)?.Raise();
@@ -1608,13 +1859,14 @@ namespace ArniLite
         private bool _copied;
         private DispatcherTimer _copiedTimer;
 
-        public TranscriptRow(string title, string body, bool code, string copyText = null)
+        public TranscriptRow(string title, string body, bool code, string copyText = null, Action schedule = null)
         {
             Title = title ?? string.Empty;
             _body = body ?? string.Empty;
             IsCode = code;
             _copyText = copyText;
             CopyCommand = new RelayCommand(Copy);
+            if (schedule != null) ScheduleCommand = new RelayCommand(schedule);
         }
 
         public string Title { get; }
@@ -1692,7 +1944,9 @@ namespace ArniLite
         public bool IsCodeBlock => IsCode && !IsTool;
         public bool IsUser => Title == "Вы";
         public bool PreferMono => IsCode || !IsUser;
+        public bool CanSchedule => ScheduleCommand != null;
         public ICommand CopyCommand { get; }
+        public ICommand ScheduleCommand { get; }
 
         public string Body
         {
@@ -1706,10 +1960,25 @@ namespace ArniLite
         }
     }
 
+    public sealed class ChatScheduleRequest : EventArgs
+    {
+        public ChatScheduleRequest(string prompt, string folder, string modelId)
+        {
+            Prompt = prompt ?? string.Empty;
+            Folder = folder ?? string.Empty;
+            ModelId = modelId ?? string.Empty;
+        }
+
+        public string Prompt { get; }
+        public string Folder { get; }
+        public string ModelId { get; }
+    }
+
     public sealed class SideEntry
     {
         public string Title { get; set; } = string.Empty;
         public string ChatId { get; set; } = string.Empty;
+        public bool IsRunning { get; set; }
         public bool IsHeader { get; set; }
         public string ProjectPath { get; set; } = string.Empty;
         public bool IsExpanded { get; set; }

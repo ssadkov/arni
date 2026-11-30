@@ -223,7 +223,21 @@
         </Setter>
     </Style>
     <DataTemplate x:Key="ChatEntry">
-        <TextBlock Text="{Binding Title}" Margin="18,0,0,0" FontSize="13" TextTrimming="CharacterEllipsis" ToolTip="{Binding Title}" />
+        <DockPanel ToolTip="{Binding Title}">
+            <TextBlock DockPanel.Dock="Right" Text="●" Foreground="#42644B" Margin="8,0,0,0" ToolTip="{local:Loc ChatStillRunning}">
+                <TextBlock.Style>
+                    <Style TargetType="TextBlock">
+                        <Setter Property="Visibility" Value="Collapsed" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsRunning}" Value="True">
+                                <Setter Property="Visibility" Value="Visible" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </TextBlock.Style>
+            </TextBlock>
+            <TextBlock Text="{Binding Title}" Margin="18,0,0,0" FontSize="13" TextTrimming="CharacterEllipsis" />
+        </DockPanel>
     </DataTemplate>
     <DataTemplate x:Key="ProjectEntry">
         <DockPanel>

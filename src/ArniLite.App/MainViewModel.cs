@@ -20,6 +20,7 @@ namespace ArniLite
         private readonly ITokenStore _store;
         private readonly OsFacts _os;
         private readonly HttpClient _publicDownloads = new HttpClient { Timeout = Timeout.InfiniteTimeSpan };
+        private HttpClient _telegramHttp;
         private CancellationTokenSource _operation = new CancellationTokenSource();
         private string _deviceCode = string.Empty;
         private string _verificationUri = string.Empty;
@@ -50,12 +51,29 @@ namespace ArniLite
             _signedIn = HasToken();
             Chat = new ChatSession(_api, _store, _os, _runner);
             Chat.ConfigureMcp(() => Preferences.Endpoints());
+            var telegramHttp = new HttpClient { Timeout = TimeSpan.FromSeconds(45) };
+            _telegramHttp = telegramHttp;
+            Automations = new AutomationListViewModel(Chat, () => IsSignedIn, null, new TelegramApi(telegramHttp, () =>
+            {
+                try { return _store.Load() ?? string.Empty; }
+                catch (Exception) { return string.Empty; }
+            }));
+            Chat.ChatShown += (_, _) => Automations.IsOpen = false;
+            Chat.ScheduleRequested += (_, request) => Automations.FillFromChat(request.Prompt, request.Folder, request.ModelId);
+            BindAutomations();
             _publicDownloads.DefaultRequestHeaders.UserAgent.ParseAdd("Arni/" + AppVersion.Display);
             var downloads = new VerifiedDownload(_publicDownloads);
             Dictation = new DictationViewModel(Preferences.Store, downloads, text => Chat.Draft = string.IsNullOrWhiteSpace(Chat.Draft) ? text : Chat.Draft.TrimEnd() + " " + text, () => !Chat.IsBusy);
-            Updates = new UpdatesViewModel(Preferences.Store, downloads, os, () => !Chat.IsBusy && !Dictation.IsActive && !_busy, Chat.SaveDraftForRestart);
+            Updates = new UpdatesViewModel(Preferences.Store, downloads, os, () => !Chat.HasRunningTurn && !Dictation.IsActive && !_busy, Chat.SaveDraftForRestart);
             Dictation.StateChanged += (_, _) => { Chat.SetInputLocked(Dictation.BlocksInput); Updates.Changed(); (SignOutCommand as RelayCommand)?.Raise(); };
-            Chat.PropertyChanged += (_, args) => { if (args.PropertyName == nameof(Chat.IsBusy)) { Dictation.Changed(); Updates.Changed(); } };
+            Chat.PropertyChanged += (_, args) =>
+            {
+                if (args.PropertyName == nameof(Chat.IsBusy) || args.PropertyName == nameof(Chat.HasRunningTurn))
+                {
+                    Dictation.Changed();
+                    Updates.Changed();
+                }
+            };
             Append("Окно открыто. Диагностика сети выполняется в фоне.");
             _ = DiagnoseAsync();
             _ = Chat.LoadAccountAsync();
@@ -102,10 +120,29 @@ namespace ArniLite
         public ICommand SignOutCommand { get; }
         public ICommand CloseCommand { get; }
         public ChatSession Chat { get; }
+        public AutomationListViewModel Automations { get; }
         public PreferencesViewModel Preferences { get; }
         public DictationViewModel Dictation { get; }
         public UpdatesViewModel Updates { get; }
-        public void DisposeFeatures() { Dictation.Dispose(); Updates.Dispose(); _publicDownloads.Dispose(); }
+        public void DisposeFeatures() { Dictation.Dispose(); Updates.Dispose(); _publicDownloads.Dispose(); _telegramHttp?.Dispose(); }
+
+        private void BindAutomations()
+        {
+            var token = string.Empty;
+            if (IsSignedIn)
+            {
+                try
+                {
+                    token = _store.Load() ?? string.Empty;
+                }
+                catch (Exception)
+                {
+                    token = string.Empty;
+                }
+            }
+
+            Automations.UseAccount(SessionIdentity.UserId(token));
+        }
 
         private bool HasToken()
         {
@@ -170,6 +207,7 @@ namespace ArniLite
                         HasSignInLink = false;
                         UserCode = string.Empty;
                         IsSignedIn = true;
+                        BindAutomations();
                         DiagnosticLog.Current.Write("auth_approved");
                         Append("Вход выполнен. Токен сохранён через DPAPI и в журнал не пишется.");
                         RefreshCommands();
@@ -287,6 +325,7 @@ namespace ArniLite
         private void SignOut()
         {
             DiagnosticLog.Current.Write("auth_signed_out");
+            Automations.Stop();
             Chat.Stop();
             Stop();
             _store.Clear();
@@ -296,6 +335,7 @@ namespace ArniLite
             UserCode = string.Empty;
             IsSignedIn = false;
             Chat.ClearAccount();
+            Automations.UseAccount(null);
             Append("Локальный токен удалён. Это не отзывает уже выданные серверные JWT.");
             RefreshCommands();
         }

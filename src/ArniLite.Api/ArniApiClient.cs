@@ -200,7 +200,7 @@ namespace ArniLite.Api
             return text.ToString();
         }
 
-        public async Task<ModelTurn> CompleteAsync(string token, string model, string chatId, IList<ChatMessage> messages, bool withTools, Action<string> onDelta, CancellationToken cancellationToken, JArray extraTools = null)
+        public async Task<ModelTurn> CompleteAsync(string token, string model, string chatId, IList<ChatMessage> messages, bool withTools, Action<string> onDelta, CancellationToken cancellationToken, JArray extraTools = null, bool backgroundTools = false, bool allowProjectTools = true)
         {
             var payload = new JObject
             {
@@ -211,8 +211,8 @@ namespace ArniLite.Api
             };
             if (withTools)
             {
-                var tools = ToolSchemas.AgentTools();
-                if (extraTools != null)
+                var tools = backgroundTools ? ToolSchemas.BackgroundTools(allowProjectTools) : ToolSchemas.AgentTools();
+                if (!backgroundTools && extraTools != null)
                 {
                     foreach (var tool in extraTools)
                     {

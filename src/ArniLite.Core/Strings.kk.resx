@@ -25,7 +25,10 @@
     <value>Жаңа чат</value>
   </data>
   <data name="NewChatTip" xml:space="preserve">
-    <value>Жаңа әңгіме · Ctrl+N</value>
+    <value>Жаңа әңгіме · Ctrl+N. Басқа чат жауап беріп жатқанда да ашуға болады</value>
+  </data>
+  <data name="ChatStillRunning" xml:space="preserve">
+    <value>Бұл чат әлі жауап беріп жатыр</value>
   </data>
   <data name="SearchChats" xml:space="preserve">
     <value>Чаттарды іздеу</value>
@@ -105,6 +108,70 @@
   <data name="CopyMessage" xml:space="preserve">
     <value>Хабарламаны көшіру</value>
   </data>
+  <data name="Automations" xml:space="preserve"><value>Автоматтандыру</value></data>
+  <data name="AutomationHint" xml:space="preserve"><value>Тапсырма Arni ашық тұрғанда кесте бойынша жаңа чат ашады. Трейде жалғастыру қосылса, терезені жабу тапсырмаларды тоқтатпайды. Толық шыққаннан кейін бір өткізілген іске қосу келесі ашуда орындалады.</value></data>
+  <data name="AutomationName" xml:space="preserve"><value>Атауы</value></data>
+  <data name="AutomationPrompt" xml:space="preserve"><value>Тапсырма</value></data>
+  <data name="AutomationChooseFolder" xml:space="preserve"><value>Қалта</value></data>
+  <data name="AutomationCreate" xml:space="preserve"><value>Жасау</value></data>
+  <data name="AutomationRun" xml:space="preserve"><value>Іске қосу</value></data>
+  <data name="AutomationDelete" xml:space="preserve"><value>Жою</value></data>
+  <data name="AutomationClose" xml:space="preserve"><value>Чатқа</value></data>
+  <data name="AutomationRepeat" xml:space="preserve"><value>Кесте бойынша қайталау</value></data>
+  <data name="AutomationNeedPrompt" xml:space="preserve"><value>Тапсырманы жазыңыз.</value></data>
+  <data name="AutomationBusy" xml:space="preserve"><value>Басқа жауап әлі жүріп жатыр.</value></data>
+  <data name="AutomationSignedOut" xml:space="preserve"><value>Алдымен кіріңіз.</value></data>
+  <data name="AutomationManual" xml:space="preserve"><value>Қолмен</value></data>
+  <data name="AutomationHourly" xml:space="preserve"><value>Сағат сайын</value></data>
+  <data name="AutomationDaily" xml:space="preserve"><value>Күн сайын</value></data>
+  <data name="AutomationWeekly" xml:space="preserve"><value>Апта сайын</value></data>
+  <data name="AutomationWeekdays" xml:space="preserve"><value>Жұмыс күндері</value></data>
+  <data name="AutomationNextRun" xml:space="preserve"><value>Келесі іске қосу</value></data>
+  <data name="AutomationPause" xml:space="preserve"><value>Кідірту</value></data>
+  <data name="AutomationResume" xml:space="preserve"><value>Жалғастыру</value></data>
+  <data name="AutomationPaused" xml:space="preserve"><value>Кідірісте</value></data>
+  <data name="AutomationEdit" xml:space="preserve"><value>Өзгерту</value></data>
+  <data name="AutomationSave" xml:space="preserve"><value>Сақтау</value></data>
+  <data name="AutomationCancel" xml:space="preserve"><value>Болдырмау</value></data>
+  <data name="AutomationHistory" xml:space="preserve"><value>Тарих</value></data>
+  <data name="AutomationHistoryEmpty" xml:space="preserve"><value>Іске қосу әлі болмаған</value></data>
+  <data name="AutomationTriggerManual" xml:space="preserve"><value>Қолмен</value></data>
+  <data name="AutomationTriggerSchedule" xml:space="preserve"><value>Кесте бойынша</value></data>
+  <data name="AutomationTriggerCatchUp" xml:space="preserve"><value>Қуып жету</value></data>
+  <data name="AutomationNeedsAttention" xml:space="preserve"><value>Назар аудару керек</value></data>
+  <data name="AutomationNeedsAttentionDetail" xml:space="preserve"><value>Фондық іске қосу тоқтады: бұл әрекетке растау керек. Автоматтандыруда таңдалған қалтаны оқу және іздеу ғана бар.</value></data>
+  <data name="AutomationDeliveryArni" xml:space="preserve"><value>Тек Arni-де</value></data>
+  <data name="AutomationDeliveryTelegram" xml:space="preserve"><value>Telegram</value></data>
+  <data name="AutomationDeliveryLocal" xml:space="preserve"><value>Қысқаша мәтін Arni-де қалады.</value></data>
+  <data name="AutomationDeliveryTarget" xml:space="preserve"><value>Қысқаша мәтін {0} жеке чатына жіберіледі.</value></data>
+  <data name="AutomationDeliveryFolder" xml:space="preserve"><value>Мәтінде таңдалған қалтаның деректері болуы мүмкін.</value></data>
+  <data name="AutomationTelegramOpen" xml:space="preserve"><value>Telegram ашу</value></data>
+  <data name="AutomationTelegramConfirm" xml:space="preserve"><value>Байланысты растау</value></data>
+  <data name="AutomationTelegramUnlink" xml:space="preserve"><value>Ажырату</value></data>
+  <data name="AutomationTelegramWaiting" xml:space="preserve"><value>Сілтемені жеке чатта ашып, осында оралыңыз.</value></data>
+  <data name="AutomationTelegramMatched" xml:space="preserve"><value>{0} аккаунты табылды. Байланысты растаңыз.</value></data>
+  <data name="AutomationTelegramNone" xml:space="preserve"><value>Алдымен Telegram жеке чатын байланыстырыңыз.</value></data>
+  <data name="AutomationDeliverySent" xml:space="preserve"><value>Telegram-ға жеткізілді</value></data>
+  <data name="AutomationDeliveryFailed" xml:space="preserve"><value>Жеткізу қатесі</value></data>
+  <data name="AutomationDeliveryUnknown" xml:space="preserve"><value>Жеткізу расталмады</value></data>
+  <data name="AutomationDeliveryPending" xml:space="preserve"><value>Жеткізу қайталауды күтеді</value></data>
+  <data name="AutomationDeliveryCancelled" xml:space="preserve"><value>Жеткізу тоқтатылды</value></data>
+  <data name="AutomationRunSends" xml:space="preserve"><value>Іске қосу қысқаша мәтінді Telegram-ға жібереді.</value></data>
+  <data name="AutomationHour" xml:space="preserve"><value>Сағат</value></data>
+  <data name="AutomationMinute" xml:space="preserve"><value>Минут</value></data>
+  <data name="AutomationOn" xml:space="preserve"><value>Қосулы</value></data>
+  <data name="AutomationOff" xml:space="preserve"><value>Өшірулі</value></data>
+  <data name="AutomationDone" xml:space="preserve"><value>Орындалды</value></data>
+  <data name="AutomationFailed" xml:space="preserve"><value>Орындалмады</value></data>
+  <data name="AutomationRunning" xml:space="preserve"><value>Орындалуда</value></data>
+  <data name="AutomationStopped" xml:space="preserve"><value>Тоқтатылды</value></data>
+  <data name="AutomationDay0" xml:space="preserve"><value>Жексенбі</value></data>
+  <data name="AutomationDay1" xml:space="preserve"><value>Дүйсенбі</value></data>
+  <data name="AutomationDay2" xml:space="preserve"><value>Сейсенбі</value></data>
+  <data name="AutomationDay3" xml:space="preserve"><value>Сәрсенбі</value></data>
+  <data name="AutomationDay4" xml:space="preserve"><value>Бейсенбі</value></data>
+  <data name="AutomationDay5" xml:space="preserve"><value>Жұма</value></data>
+  <data name="AutomationDay6" xml:space="preserve"><value>Сенбі</value></data>
   <data name="ToolDetails" xml:space="preserve">
     <value>Әрекет мәліметтері</value>
   </data>
@@ -480,6 +547,21 @@
   </data>
   <data name="AlreadyRunning" xml:space="preserve">
     <value>Arni іске қосылған.</value>
+  </data>
+  <data name="BackgroundAutomations" xml:space="preserve">
+    <value>Терезені жапқаннан кейін автоматтандыруды жалғастыру</value>
+  </data>
+  <data name="BackgroundAutomationsHint" xml:space="preserve">
+    <value>Arni сағаттың жанында қалып, тапсырмаларды іске қосады. Толық шығу — сол белгіше мәзіріндегі «Шығу».</value>
+  </data>
+  <data name="TrayOpen" xml:space="preserve">
+    <value>Ашу</value>
+  </data>
+  <data name="TrayExit" xml:space="preserve">
+    <value>Шығу</value>
+  </data>
+  <data name="TrayStillRunning" xml:space="preserve">
+    <value>Arni автоматтандыруды жалғастырады. Бағдарламаны сағат жанындағы белгішеден ашуға болады.</value>
   </data>
   <data name="General" xml:space="preserve">
     <value>Жалпы</value>
