@@ -941,7 +941,7 @@ namespace ArniLite
                 ApplyBinding(state);
                 if (!string.IsNullOrEmpty(state.Url))
                 {
-                    ExternalBrowser.Open(state.Url);
+                    ExternalBrowser.OpenTelegram(state.Url);
                 }
 
                 var watch = ++_bindWatch;

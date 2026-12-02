@@ -12,6 +12,12 @@ namespace ArniLite.Windows
             Start(uri);
         }
 
+        public static void OpenTelegram(string uri)
+        {
+            TelegramLink.EnsureSafe(uri);
+            Start(uri);
+        }
+
         public static void OpenReleases(string uri)
         {
             if (!IsArniLiteReleasePage(uri))
