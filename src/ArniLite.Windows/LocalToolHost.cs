@@ -44,6 +44,8 @@ namespace ArniLite.Windows
                         return Done(List(args));
                     case "read_file":
                         return Done(Read(args));
+                    case "read_pdf":
+                        return Done(ReadPdf(args));
                     case "search_text":
                         return Done(Search(args));
                     case "read_skill":
@@ -105,6 +107,50 @@ namespace ArniLite.Windows
                     ["line_count"] = slice.LineCount,
                     ["truncated"] = slice.Truncated,
                 },
+            }.ToString(Newtonsoft.Json.Formatting.None);
+        }
+
+        private string ReadPdf(JObject args)
+        {
+            var slice = _workspace.ReadPdf((string)args["path"] ?? string.Empty, (int?)args["start_page"] ?? 1, (int?)args["max_pages"] ?? WorkspaceService.MaxPdfPages);
+            var pages = new JArray();
+            var empty = 0;
+            foreach (var page in slice.Pages)
+            {
+                if (page.Text.Length == 0)
+                {
+                    empty++;
+                }
+
+                pages.Add(new JObject { ["page"] = page.Page, ["text"] = page.Text });
+            }
+
+            var result = new JObject
+            {
+                ["path"] = slice.Path,
+                ["page_count"] = slice.PageCount,
+                ["pages"] = pages,
+            };
+            if (slice.NextPage > 0)
+            {
+                result["next_page"] = slice.NextPage;
+            }
+
+            if (slice.PageTruncated)
+            {
+                result["page_truncated"] = true;
+            }
+
+            if (empty > 0)
+            {
+                result["pages_without_text"] = empty;
+            }
+
+            return new JObject
+            {
+                ["schema_version"] = 1,
+                ["status"] = "completed",
+                ["result"] = result,
             }.ToString(Newtonsoft.Json.Formatting.None);
         }
 

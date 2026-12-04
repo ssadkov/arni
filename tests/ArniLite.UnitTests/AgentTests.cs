@@ -161,6 +161,7 @@ namespace ArniLite.UnitTests
             var open = new List<string>();
             foreach (var tool in ToolSchemas.BackgroundTools(true)) open.Add((string)tool["function"]["name"]);
             Assert.Contains("read_file", open);
+            Assert.Contains("read_pdf", open);
             Assert.Contains("web_search", open);
             Assert.DoesNotContain("run_command", open);
             Assert.DoesNotContain("propose_file_change", open);

@@ -386,6 +386,9 @@ to work on files with Arni.</value>
   <data name="ReadFile" xml:space="preserve">
     <value>Reading file</value>
   </data>
+  <data name="ReadPdf" xml:space="preserve">
+    <value>Reading PDF</value>
+  </data>
   <data name="ListFiles" xml:space="preserve">
     <value>Listing files</value>
   </data>
@@ -450,13 +453,13 @@ to work on files with Arni.</value>
     <value>Tool finished: {0}</value>
   </data>
   <data name="RoundLimit" xml:space="preserve">
-    <value>Stopped at the model step limit. The report may be incomplete.</value>
+    <value>Stopped at the model step limit. The work so far is saved. Send “continue” and the agent picks up from here.</value>
   </data>
   <data name="TimeLimit" xml:space="preserve">
     <value>The turn reached its time limit.</value>
   </data>
   <data name="ToolLimit" xml:space="preserve">
-    <value>Stopped at the tool call limit.</value>
+    <value>Stopped at the tool call limit. The work so far is saved. Send “continue” and the agent picks up from here.</value>
   </data>
   <data name="StreamInterrupted" xml:space="preserve">
     <value>The model stopped before finishing its answer. Send the message again or choose another model.</value>

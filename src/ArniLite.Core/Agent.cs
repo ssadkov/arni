@@ -302,7 +302,7 @@ namespace ArniLite.Core
 
         public static bool IsProjectRead(string name)
         {
-            return name == "list_files" || name == "read_file" || name == "search_text" || name == "read_skill";
+            return name == "list_files" || name == "read_file" || name == "read_pdf" || name == "search_text" || name == "read_skill";
         }
     }
 
