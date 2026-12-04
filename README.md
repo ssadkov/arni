@@ -10,6 +10,7 @@
 - Вход через Яндекс или Google в браузере. Сессия хранится только у текущего пользователя Windows.
 - Счёт и лимиты аккаунта справа вверху: баланс, пополнение, расходы, тарифы и выход. Звёздочка у суммы отмечает бонус DeepSeek.
 - Агент читает и ищет файлы проекта, предлагает правки и выполняет команды после подтверждения.
+- Чтение PDF прямо в приложении: текст постранично с номерами страниц, до 100 страниц за вызов. Скан без текстового слоя агент не распознаёт.
 - Поиск в интернете. В ответ попадают заголовок, адрес и короткий фрагмент, без открытия страницы.
 - Несколько MCP-серверов: адрес и необязательный ключ. Подключение проверяется при добавлении.
 - Правила проекта из `AGENTS.md` и навыки: встроенные и свои в `.github/skills`.
@@ -31,6 +32,7 @@ Lightweight client for Windows 7 SP1 and newer. Arni chats, a project agent, and
 - Sign-in with Yandex or Google in the browser. The session stays with the current Windows user.
 - Account balance and limits at the top right, with top-up, expenses, prices, and sign-out. An asterisk marks a balance that includes a DeepSeek bonus.
 - The agent reads and searches project files, proposes edits, and runs commands after confirmation.
+- PDF reading inside the app: text page by page with page numbers, up to 100 pages per call. Scans without a text layer are not recognized.
 - Web search. A result is a title, address, and short snippet. The page itself is not opened.
 - Several MCP servers: an address and an optional key. The connection is checked when a server is added.
 - Project rules from `AGENTS.md`, plus built-in skills and project skills in `.github/skills`.
