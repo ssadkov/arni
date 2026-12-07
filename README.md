@@ -53,3 +53,15 @@ src\ArniLite.App\bin\Release\net48\ArniLite.exe --self-check docs\g0-self-check.
 ```
 
 `ArniLite.Core`, `ArniLite.Api` и `ArniLite.Storage` не обращаются к WPF, реестру, DPAPI и P/Invoke. Запуск процессов, DPAPI и определение системы находятся в `ArniLite.Windows`.
+
+## GitHub Releases
+
+Download the latest stable Windows installer directly from GitHub.
+[Windows x64](https://github.com/ssadkov/arni/releases/latest/download/ArniSetup-x64.exe) ·
+[Windows x86](https://github.com/ssadkov/arni/releases/latest/download/ArniSetup-x86.exe)
+
+Attach both versioned installers (`ArniSetup-<version>-x64.exe` and
+`ArniSetup-<version>-x86.exe`) to the release before publishing it. The
+Release download links workflow adds the permanent filenames after a stable
+release is published. The links work once the workflow completes. To retry,
+rerun the workflow or dispatch it with the release tag under Actions.

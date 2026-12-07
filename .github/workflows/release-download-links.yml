@@ -1,0 +1,65 @@
+name: Release download links
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Stable release tag to sync (for example v0.1.8)
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-download-links-${{ github.event.release.tag_name || inputs.tag }}
+
+jobs:
+  sync-installers:
+    if: github.event_name == 'workflow_dispatch' || github.event.release.prerelease == false
+    runs-on: ubuntu-latest
+    steps:
+      - name: Publish installers with permanent names
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: |
+          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || {
+            echo "Expected a stable release tag such as v0.1.8" >&2
+            exit 1
+          }
+          version="${RELEASE_TAG#v}"
+          release=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$RELEASE_TAG")
+          jq -e '.draft == false and .prerelease == false' <<< "$release" > /dev/null
+
+          work_dir=$(mktemp -d)
+          trap 'rm -f "$work_dir"/*.exe; rmdir "$work_dir"' EXIT
+          uploads=()
+
+          for arch in x64 x86; do
+            source_name="ArniSetup-$version-$arch.exe"
+            stable_name="ArniSetup-$arch.exe"
+            digest=$(jq -er --arg name "$source_name" \
+              '.assets[] | select(.name == $name and .state == "uploaded") | .digest | select(test("^sha256:[0-9a-f]{64}$"))' <<< "$release")
+            existing=$(jq -r --arg name "$stable_name" '.assets[] | select(.name == $name) | [.state, .digest] | join(":")' <<< "$release")
+            if [[ "$existing" == "uploaded:$digest" ]]; then
+              echo "$stable_name already matches $source_name"
+              continue
+            fi
+            if [[ -n "$existing" ]]; then
+              echo "$stable_name already exists with different contents or is incomplete" >&2
+              exit 1
+            fi
+
+            target="$work_dir/$stable_name"
+            gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --pattern "$source_name" --output "$target"
+            printf '%s  %s\n' "${digest#sha256:}" "$target" | sha256sum --check
+            uploads+=("$target")
+          done
+
+          if (( ${#uploads[@]} > 0 )); then
+            gh release upload "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" "${uploads[@]}"
+          fi
