@@ -386,6 +386,9 @@
   <data name="ReadFile" xml:space="preserve">
     <value>Файлды оқу</value>
   </data>
+  <data name="ReadPdf" xml:space="preserve">
+    <value>PDF оқу</value>
+  </data>
   <data name="ListFiles" xml:space="preserve">
     <value>Файлдарды қарау</value>
   </data>
@@ -450,13 +453,13 @@
     <value>Құрал аяқталды: {0}</value>
   </data>
   <data name="RoundLimit" xml:space="preserve">
-    <value>Модель қадамдарының шегіне жетті. Есеп аяқталмаған болуы мүмкін.</value>
+    <value>Модель қадамдарының шегіне жетті. Орындалған жұмыс сақталды. «Жалғастыр» деп жазыңыз, агент осы жерден жалғастырады.</value>
   </data>
   <data name="TimeLimit" xml:space="preserve">
     <value>Орындау уақытының шегіне жетті.</value>
   </data>
   <data name="ToolLimit" xml:space="preserve">
-    <value>Құралдарды шақыру шегіне жетті.</value>
+    <value>Құралдарды шақыру шегіне жетті. Орындалған жұмыс сақталды. «Жалғастыр» деп жазыңыз, агент осы жерден жалғастырады.</value>
   </data>
   <data name="StreamInterrupted" xml:space="preserve">
     <value>Модель жауапты аяқтамай үзіп тастады. Хабарламаны қайта жіберіңіз немесе басқа модельді таңдаңыз.</value>

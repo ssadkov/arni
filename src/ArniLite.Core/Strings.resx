@@ -386,6 +386,9 @@
   <data name="ReadFile" xml:space="preserve">
     <value>Чтение файла</value>
   </data>
+  <data name="ReadPdf" xml:space="preserve">
+    <value>Чтение PDF</value>
+  </data>
   <data name="ListFiles" xml:space="preserve">
     <value>Просмотр файлов</value>
   </data>
@@ -450,13 +453,13 @@
     <value>Инструмент завершился: {0}</value>
   </data>
   <data name="RoundLimit" xml:space="preserve">
-    <value>Ход остановлен: лимит шагов модели. Отчёт мог остаться незаконченным.</value>
+    <value>Ход остановлен: лимит шагов модели. Сделанное сохранено. Напишите «продолжай», и агент продолжит с этого места.</value>
   </data>
   <data name="TimeLimit" xml:space="preserve">
     <value>Ход остановлен по времени.</value>
   </data>
   <data name="ToolLimit" xml:space="preserve">
-    <value>Ход остановлен: слишком много вызовов инструментов.</value>
+    <value>Ход остановлен: слишком много вызовов инструментов. Сделанное сохранено. Напишите «продолжай», и агент продолжит с этого места.</value>
   </data>
   <data name="StreamInterrupted" xml:space="preserve">
     <value>Модель оборвала ответ, не закончив его. Отправьте сообщение ещё раз или выберите другую модель.</value>

@@ -642,7 +642,7 @@ namespace ArniLite
                 AddRow(lane, user);
                 if (lane == _lane) Notify(nameof(ChatTitle));
                 BindCurrentChatFolder(lane);
-                var orchestrator = new AgentOrchestrator(new SystemClock(), new AgentLimits { MaxModelRounds = 24 });
+                var orchestrator = new AgentOrchestrator(new SystemClock(), new AgentLimits { MaxModelRounds = 40, MaxToolCalls = 60 });
                 IToolExecutor tools = lane.Background
                     ? new BackgroundToolGate(lane.Tools, !string.IsNullOrEmpty(lane.Workspace.Root))
                     : lane.Tools;
@@ -1876,6 +1876,7 @@ namespace ArniLite
             "read_skill" => StringCatalog.Get("ReadSkill"),
             "web_search" => StringCatalog.Get("WebSearch"),
             "read_file" => StringCatalog.Get("ReadFile"),
+            "read_pdf" => StringCatalog.Get("ReadPdf"),
             "list_files" => StringCatalog.Get("ListFiles"),
             "run_command" => StringCatalog.Get("RunCommand"),
             "propose_file_change" => StringCatalog.Get("ChangeFile"),

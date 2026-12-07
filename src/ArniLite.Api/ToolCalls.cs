@@ -198,6 +198,12 @@ namespace ArniLite.Api
                     ["start_line"] = new JObject { ["type"] = "integer", ["minimum"] = 1 },
                     ["max_lines"] = new JObject { ["type"] = "integer", ["minimum"] = 1, ["maximum"] = 500 },
                 }, new JArray("path")),
+                Function("read_pdf", "Read the text of a PDF in the selected project, many pages per call. Each page comes with its number: page 1 is the first page of the file, which can differ from the number printed on the page. Use this instead of run_command for PDFs. A page with no text is likely a scan without a text layer; say so instead of guessing its content. When next_page is set, call again from that page.", new JObject
+                {
+                    ["path"] = StringProp("Relative path to a .pdf file."),
+                    ["start_page"] = new JObject { ["type"] = "integer", ["minimum"] = 1 },
+                    ["max_pages"] = new JObject { ["type"] = "integer", ["minimum"] = 1, ["maximum"] = 100 },
+                }, new JArray("path")),
                 Function("web_search", "Search the public web for current facts. Returns up to five titles, URLs and short snippets. A snippet is not the page. Do not fetch the URL yourself.", new JObject
                 {
                     ["query"] = StringProp("Search query, up to 300 characters."),

@@ -12,6 +12,7 @@ namespace ArniLite.Windows
     {
         public const int MaxReadLines = 500;
         public const int MaxReadChars = 64 * 1024;
+        public const int MaxPdfPages = 100;
         public string Root { get; private set; } = string.Empty;
 
         public void ClearRoot()
@@ -127,6 +128,60 @@ namespace ArniLite.Windows
                 LineCount = lines.Count,
                 Truncated = start - 1 + emitted < lines.Count,
             };
+        }
+
+        /// <summary>
+        /// Text of a PDF in the project, page by page, so one call covers many pages.
+        /// Stops before <see cref="MaxReadChars"/>; <see cref="PdfSlice.NextPage"/> says where to resume.
+        /// </summary>
+        public PdfSlice ReadPdf(string relative, int startPage, int maxPages)
+        {
+            if (!WorkspacePath.TryCombine(Root, relative, out var full, out var error))
+            {
+                throw new IOException(error);
+            }
+
+            EnsureNoReparse(full);
+            if (!File.Exists(full))
+            {
+                throw new IOException("File not found.");
+            }
+
+            if (!string.Equals(Path.GetExtension(full), ".pdf", StringComparison.OrdinalIgnoreCase))
+            {
+                throw new IOException("read_pdf reads only .pdf files. Use read_file for text.");
+            }
+
+            var slice = new PdfSlice { Path = Relative(full) };
+            using (var document = UglyToad.PdfPig.PdfDocument.Open(full))
+            {
+                slice.PageCount = document.NumberOfPages;
+                var start = Math.Max(1, startPage);
+                var count = maxPages < 1 ? MaxPdfPages : Math.Min(maxPages, MaxPdfPages);
+                var used = 0;
+                for (var number = start; number <= slice.PageCount && slice.Pages.Count < count; number++)
+                {
+                    var text = UglyToad.PdfPig.DocumentLayoutAnalysis.TextExtractor.ContentOrderTextExtractor.GetText(document.GetPage(number)).Trim();
+                    if (slice.Pages.Count > 0 && used + text.Length > MaxReadChars)
+                    {
+                        break;
+                    }
+
+                    if (text.Length > MaxReadChars)
+                    {
+                        text = text.Substring(0, MaxReadChars);
+                        slice.PageTruncated = true;
+                    }
+
+                    used += text.Length;
+                    slice.Pages.Add(new PdfPageText { Page = number, Text = text });
+                }
+
+                var last = slice.Pages.Count == 0 ? start - 1 : slice.Pages[slice.Pages.Count - 1].Page;
+                slice.NextPage = last < slice.PageCount ? last + 1 : 0;
+            }
+
+            return slice;
         }
 
         public IList<string> Search(string query, string relative, int limit)
@@ -454,6 +509,25 @@ namespace ArniLite.Windows
         public int StartLine { get; set; }
         public int LineCount { get; set; }
         public bool Truncated { get; set; }
+    }
+
+    /// <summary>A run of PDF pages returned by <see cref="WorkspaceService.ReadPdf"/>.</summary>
+    public sealed class PdfSlice
+    {
+        public string Path { get; set; } = string.Empty;
+        public int PageCount { get; set; }
+        public List<PdfPageText> Pages { get; } = new List<PdfPageText>();
+        /// <summary>First page not returned, or 0 when the file is read to the end.</summary>
+        public int NextPage { get; set; }
+        /// <summary>True when a single page was longer than the read limit and was cut.</summary>
+        public bool PageTruncated { get; set; }
+    }
+
+    /// <summary>Text of one PDF page; <see cref="Page"/> counts from 1 in file order.</summary>
+    public sealed class PdfPageText
+    {
+        public int Page { get; set; }
+        public string Text { get; set; } = string.Empty;
     }
 
     public sealed class ChangeProposal
