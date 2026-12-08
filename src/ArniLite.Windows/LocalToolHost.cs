@@ -17,8 +17,10 @@ namespace ArniLite.Windows
         private readonly ArniLite.Api.ArniApiClient _api;
         private readonly Func<string> _token;
         private ArniLite.Api.McpBundle _remote;
+        private static readonly ArniLite.Api.WebPageClient SharedPages = new ArniLite.Api.WebPageClient();
+        private readonly ArniLite.Api.WebPageClient _pages;
 
-        public LocalToolHost(WorkspaceService workspace, IProcessRunner processes, ISideEffectJournal journal, IUserApproval approval, ArniLite.Api.ArniApiClient api, Func<string> token)
+        public LocalToolHost(WorkspaceService workspace, IProcessRunner processes, ISideEffectJournal journal, IUserApproval approval, ArniLite.Api.ArniApiClient api, Func<string> token, ArniLite.Api.WebPageClient? pages = null)
         {
             _workspace = workspace;
             _processes = processes;
@@ -26,6 +28,7 @@ namespace ArniLite.Windows
             _approval = approval;
             _api = api;
             _token = token ?? (() => string.Empty);
+            _pages = pages ?? SharedPages;
         }
 
         public void UseRemote(ArniLite.Api.McpBundle session)
@@ -52,6 +55,8 @@ namespace ArniLite.Windows
                         return ReadSkill(args);
                     case "web_search":
                         return await WebSearchAsync(args, cancellationToken).ConfigureAwait(false);
+                    case "read_page":
+                        return await ReadPageAsync(args, cancellationToken).ConfigureAwait(false);
                     case "propose_file_change":
                         return await ChangeAsync(turnId, round, call, args, cancellationToken).ConfigureAwait(false);
                     case "generate_image":
@@ -191,6 +196,42 @@ namespace ArniLite.Windows
             catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
             {
                 return Fail("failed", "Web search timed out.", false);
+            }
+        }
+
+        private async Task<ToolExecution> ReadPageAsync(JObject args, CancellationToken cancellationToken)
+        {
+            try
+            {
+                using (var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
+                {
+                    limit.CancelAfter(TimeSpan.FromSeconds(30));
+                    var page = await _pages.ReadAsync((string)args["url"] ?? string.Empty, limit.Token).ConfigureAwait(false);
+                    return Done(new JObject
+                    {
+                        ["schema_version"] = 1,
+                        ["status"] = "completed",
+                        ["result"] = new JObject
+                        {
+                            ["url"] = page.Url,
+                            ["title"] = page.Title,
+                            ["text"] = page.Text,
+                            ["truncated"] = page.Truncated,
+                        },
+                    }.ToString(Newtonsoft.Json.Formatting.None));
+                }
+            }
+            catch (ArniLite.Api.WebPageException ex)
+            {
+                return Fail("failed", ex.Message, false);
+            }
+            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+            {
+                return Fail("failed", "The page took too long to load.", false);
+            }
+            catch (System.Net.Http.HttpRequestException)
+            {
+                return Fail("failed", "The page could not be loaded.", false);
             }
         }
 

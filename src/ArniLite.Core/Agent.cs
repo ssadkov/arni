@@ -292,12 +292,18 @@ namespace ArniLite.Core
     {
         public static bool IsAllowed(string name, bool hasFolder)
         {
-            if (string.Equals(name, "web_search", StringComparison.Ordinal))
+            if (IsWebRead(name))
             {
                 return true;
             }
 
             return hasFolder && IsProjectRead(name);
+        }
+
+        /// <summary>Web search and reading a public page: allowed with or without a project.</summary>
+        public static bool IsWebRead(string name)
+        {
+            return name == "web_search" || name == "read_page";
         }
 
         public static bool IsProjectRead(string name)

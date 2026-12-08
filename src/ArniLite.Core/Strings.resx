@@ -332,6 +332,9 @@
   <data name="SearchProject" xml:space="preserve">
     <value>Поиск по проекту</value>
   </data>
+  <data name="ReadPage" xml:space="preserve">
+    <value>Чтение страницы</value>
+  </data>
   <data name="WebSearch" xml:space="preserve">
     <value>Поиск в интернете</value>
   </data>
