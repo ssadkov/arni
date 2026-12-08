@@ -332,6 +332,9 @@ to work on files with Arni.</value>
   <data name="SearchProject" xml:space="preserve">
     <value>Searching project</value>
   </data>
+  <data name="ReadPage" xml:space="preserve">
+    <value>Read page</value>
+  </data>
   <data name="WebSearch" xml:space="preserve">
     <value>Web search</value>
   </data>

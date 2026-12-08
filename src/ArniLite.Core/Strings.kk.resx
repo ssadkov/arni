@@ -332,6 +332,9 @@
   <data name="SearchProject" xml:space="preserve">
     <value>Жобадан іздеу</value>
   </data>
+  <data name="ReadPage" xml:space="preserve">
+    <value>Бетті оқу</value>
+  </data>
   <data name="WebSearch" xml:space="preserve">
     <value>Интернеттен іздеу</value>
   </data>

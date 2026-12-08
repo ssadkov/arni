@@ -447,7 +447,7 @@ namespace ArniLite.Api
     {
         private static readonly HashSet<string> OwnTools = new HashSet<string>(StringComparer.Ordinal)
         {
-            "list_files", "read_file", "read_pdf", "search_text", "web_search", "read_skill", "propose_file_change", "generate_image", "run_command",
+            "list_files", "read_file", "read_pdf", "search_text", "web_search", "read_page", "read_skill", "propose_file_change", "generate_image", "run_command",
         };
 
         public static string AuthorizationHeader(string value)

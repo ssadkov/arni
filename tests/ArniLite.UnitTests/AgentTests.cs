@@ -149,6 +149,7 @@ namespace ArniLite.UnitTests
         public void BackgroundToolsAreReadAndSearchOnly()
         {
             Assert.True(BackgroundToolPolicy.IsAllowed("web_search", false));
+            Assert.True(BackgroundToolPolicy.IsAllowed("read_page", false));
             Assert.False(BackgroundToolPolicy.IsAllowed("read_file", false));
             Assert.True(BackgroundToolPolicy.IsAllowed("read_file", true));
             Assert.True(BackgroundToolPolicy.IsAllowed("search_text", true));
@@ -157,12 +158,13 @@ namespace ArniLite.UnitTests
             Assert.False(BackgroundToolPolicy.IsAllowed("generate_image", true));
             var closed = new List<string>();
             foreach (var tool in ToolSchemas.BackgroundTools(false)) closed.Add((string)tool["function"]["name"]);
-            Assert.Equal("web_search", Assert.Single(closed));
+            Assert.Equal(new[] { "web_search", "read_page" }, closed);
             var open = new List<string>();
             foreach (var tool in ToolSchemas.BackgroundTools(true)) open.Add((string)tool["function"]["name"]);
             Assert.Contains("read_file", open);
             Assert.Contains("read_pdf", open);
             Assert.Contains("web_search", open);
+            Assert.Contains("read_page", open);
             Assert.DoesNotContain("run_command", open);
             Assert.DoesNotContain("propose_file_change", open);
         }
