@@ -59,7 +59,6 @@ namespace ArniLite
                 catch (Exception) { return string.Empty; }
             }));
             Chat.ChatShown += (_, _) => Automations.IsOpen = false;
-            Chat.ScheduleRequested += (_, request) => Automations.FillFromChat(request.Prompt, request.Folder, request.ModelId);
             BindAutomations();
             _publicDownloads.DefaultRequestHeaders.UserAgent.ParseAdd("Arni/" + AppVersion.Display);
             var downloads = new VerifiedDownload(_publicDownloads);

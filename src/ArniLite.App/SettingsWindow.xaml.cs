@@ -23,8 +23,9 @@ namespace ArniLite
             RefreshLog();
             model.Dictation.RefreshDevices();
             AboutReadmeBox.Text = AboutReadme.Offline(AppDirectory());
-            if (updates) SettingsTabs.SelectedIndex = 2;
-            else if (speech) SettingsTabs.SelectedIndex = 1;
+            // Tab order: General, MCP, Dictation, Updates, About, Diagnostics.
+            if (updates) SettingsTabs.SelectedIndex = 3;
+            else if (speech) SettingsTabs.SelectedIndex = 2;
             StringCatalog.LanguageChanged += LanguageChanged;
             Closed += (_, _) =>
             {
@@ -41,6 +42,7 @@ namespace ArniLite
             if (DataContext is MainViewModel model)
             {
                 await model.Preferences.RefreshAsync();
+                await model.Automations.RefreshTelegramBindingAsync();
             }
 
             try

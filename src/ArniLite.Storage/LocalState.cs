@@ -162,9 +162,15 @@ namespace ArniLite.Storage
 
         public string NewChat()
         {
-            var id = Guid.NewGuid().ToString("D");
+            var id = AllocateChatId();
             File.WriteAllText(Path.Combine(_directory, "current.txt"), id);
             return id;
+        }
+
+        /// <summary>Creates a chat id without changing the visible current chat pointer.</summary>
+        public string AllocateChatId()
+        {
+            return Guid.NewGuid().ToString("D");
         }
 
         public string ChatPath(string chatId)

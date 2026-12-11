@@ -2,10 +2,10 @@
 ; Keep AppVersion in step with the numeric part of the application version.
 
 #ifndef AppVersion
-#define AppVersion "0.1.10"
+#define AppVersion "0.1.11"
 #endif
 #ifndef AppNumericVersion
-#define AppNumericVersion "0.1.10"
+#define AppNumericVersion "0.1.11"
 #endif
 #ifndef Arch
 #define Arch "x64"

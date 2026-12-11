@@ -23,7 +23,33 @@
                         <TextBlock Text="{local:Loc Automations}" FontWeight="SemiBold" Margin="0,24,0,12" />
                         <CheckBox Content="{local:Loc BackgroundAutomations}" IsChecked="{Binding Preferences.BackgroundAutomations}" />
                         <TextBlock Text="{local:Loc BackgroundAutomationsHint}" TextWrapping="Wrap" Foreground="#6B7465" Margin="22,6,0,0" />
-                        <TextBlock Text="{local:Loc Mcp}" FontWeight="SemiBold" Margin="0,24,0,8" />
+                        <TextBlock Text="{local:Loc SettingsTelegram}" FontWeight="SemiBold" Margin="0,24,0,12" />
+                        <TextBlock Text="{Binding Automations.TelegramSettingsCaption}" TextWrapping="Wrap" Foreground="#6B7465" Margin="0,0,0,8" />
+                        <TextBlock Text="{local:Loc SettingsTelegramUnlinkHint}" TextWrapping="Wrap" Foreground="#6B7465" Margin="0,0,0,10"
+                                   Visibility="{Binding Automations.CanUnlinkTelegram, Converter={StaticResource BoolVis}}" />
+                        <Button Content="{local:Loc AutomationTelegramUnlink}" Command="{Binding Automations.UnlinkCommand}"
+                                Style="{StaticResource QuietButton}" HorizontalAlignment="Left" Margin="0,0,0,8"
+                                Visibility="{Binding Automations.CanUnlinkTelegram, Converter={StaticResource BoolVis}}"
+                                AutomationProperties.Name="{local:Loc AutomationTelegramUnlink}" />
+                        <TextBlock Text="{Binding Automations.TelegramSettingsStatus}" TextWrapping="Wrap" Foreground="#64765A">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Visibility" Value="Visible" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Automations.TelegramSettingsStatus}" Value="">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                        <TextBlock Text="{Binding Preferences.SaveError}" Foreground="#93622D" TextWrapping="Wrap" Margin="0,12,0,0" />
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+            <TabItem Header="{local:Loc Mcp}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="20">
                         <TextBlock Text="{local:Loc McpHint}" TextWrapping="Wrap" Margin="0,0,0,8" />
                         <ItemsControl ItemsSource="{Binding Preferences.Servers}" Margin="0,0,0,8">
                             <ItemsControl.ItemTemplate>
@@ -54,14 +80,23 @@
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
-                        <TextBlock Text="{local:Loc McpUrl}" Margin="0,0,0,6" />
+                        <DockPanel Margin="0,0,0,6">
+                            <Border DockPanel.Dock="Right" Background="#E8EDE3" CornerRadius="8" Padding="8,2" Margin="12,0,0,0" VerticalAlignment="Center">
+                                <TextBlock Text="{local:Loc FieldRequired}" FontSize="12" Foreground="#4F5A48" />
+                            </Border>
+                            <TextBlock Text="{local:Loc McpUrl}" VerticalAlignment="Center" />
+                        </DockPanel>
                         <TextBox x:Name="McpUrlBox" />
-                        <TextBlock Text="{local:Loc McpAuthorization}" Margin="0,12,0,6" />
+                        <DockPanel Margin="0,12,0,6">
+                            <Border DockPanel.Dock="Right" Background="#E8EDE3" CornerRadius="8" Padding="8,2" Margin="12,0,0,0" VerticalAlignment="Center">
+                                <TextBlock Text="{local:Loc FieldOptional}" FontSize="12" Foreground="#4F5A48" />
+                            </Border>
+                            <TextBlock Text="{local:Loc McpAuthorization}" VerticalAlignment="Center" />
+                        </DockPanel>
                         <PasswordBox x:Name="McpSecret" />
                         <Button Content="{local:Loc McpAdd}" Click="McpAdd_OnClick" HorizontalAlignment="Left" Margin="0,8,0,0"
                                 IsEnabled="{Binding Preferences.CanChangeMcp}" />
                         <TextBlock Text="{Binding Preferences.McpMessage}" Foreground="#93622D" TextWrapping="Wrap" Margin="0,8,0,0" />
-                        <TextBlock Text="{Binding Preferences.SaveError}" Foreground="#93622D" TextWrapping="Wrap" Margin="0,12,0,0" />
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>

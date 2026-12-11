@@ -38,8 +38,10 @@ namespace ArniLite.Storage
         public string DeliveryStatus { get; set; } = string.Empty;
         public string DeliveryError { get; set; } = string.Empty;
         public string DeliveryText { get; set; } = string.Empty;
+        public string DeliveryPath { get; set; } = string.Empty;
         public string BindingId { get; set; } = string.Empty;
         public string DeliveryRetryAt { get; set; } = string.Empty;
+        public string ChatId { get; set; } = string.Empty;
     }
 
     public sealed class AutomationCatalog

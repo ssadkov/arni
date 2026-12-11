@@ -178,12 +178,11 @@
                                     <StackPanel>
                                         <DockPanel Margin="0,0,0,8">
                                             <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Command="{Binding CopyCommand}" ToolTip="{Binding CopyToolTip}" AutomationProperties.Name="{Binding CopyToolTip}" />
-                                            <Button DockPanel.Dock="Right" Content="{local:Loc AutomationRepeat}" Style="{StaticResource QuietButton}" FontSize="12" Padding="8,2" Margin="0,0,4,0" Command="{Binding ScheduleCommand}" Visibility="{Binding CanSchedule, Converter={StaticResource BoolVis}}" />
                                             <TextBlock Text="{Binding DisplayTitle}" FontSize="11" FontWeight="SemiBold" Foreground="#71806A" VerticalAlignment="Center" />
                                         </DockPanel>
-                                        <TextBox IsReadOnly="True" BorderThickness="0" Background="Transparent" TextWrapping="Wrap" AcceptsReturn="True" FontFamily="Consolas" FontSize="13" Text="{Binding Body, Mode=OneWay}" MaxHeight="240" VerticalScrollBarVisibility="Auto" Visibility="{Binding IsCodeBlock, Converter={StaticResource BoolVis}}" />
+                                        <TextBox IsReadOnly="True" BorderThickness="0" Background="Transparent" TextWrapping="Wrap" AcceptsReturn="True" FontFamily="Consolas" FontSize="13" Text="{Binding Body, Mode=OneWay}" MaxHeight="240" VerticalScrollBarVisibility="Auto" Visibility="{Binding IsCodeBlock, Converter={StaticResource BoolVis}}" local:TranscriptSelection.Enable="True" />
                                         <Expander Header="{local:Loc ToolDetails}" FontSize="11" Foreground="#71806A" Visibility="{Binding IsTool, Converter={StaticResource BoolVis}}">
-                                            <TextBox IsReadOnly="True" BorderThickness="0" Background="Transparent" TextWrapping="Wrap" AcceptsReturn="True" Foreground="#242824" FontFamily="Consolas" FontSize="12" Text="{Binding Body, Mode=OneWay}" MaxHeight="240" VerticalScrollBarVisibility="Auto" Margin="0,8,0,0" />
+                                            <TextBox IsReadOnly="True" BorderThickness="0" Background="Transparent" TextWrapping="Wrap" AcceptsReturn="True" Foreground="#242824" FontFamily="Consolas" FontSize="12" Text="{Binding Body, Mode=OneWay}" MaxHeight="240" VerticalScrollBarVisibility="Auto" Margin="0,8,0,0" local:TranscriptSelection.Enable="True" />
                                         </Expander>
                                         <local:MarkdownView Source="{Binding Body}" Visibility="{Binding IsCode, Converter={StaticResource BoolVis}, ConverterParameter=invert}" />
                                     </StackPanel>
@@ -338,74 +337,149 @@
             <Border Grid.Row="1" Grid.RowSpan="2" Background="#FAFAF8" Visibility="{Binding Automations.IsOpen, Converter={StaticResource BoolVis}}">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="28,20">
                     <StackPanel MaxWidth="760">
-                        <DockPanel Margin="0,0,0,8">
-                            <Button DockPanel.Dock="Right" Content="{local:Loc AutomationClose}" Style="{StaticResource QuietButton}" Command="{Binding Automations.CloseCommand}" />
-                            <TextBlock Text="{local:Loc Automations}" FontSize="22" FontWeight="SemiBold" />
-                        </DockPanel>
-                        <TextBlock Text="{local:Loc AutomationHint}" TextWrapping="Wrap" Foreground="#6B7465" Margin="0,0,0,16" />
-                        <TextBlock Text="{local:Loc AutomationName}" FontSize="12" Foreground="#6B7465" />
-                        <TextBox Text="{Binding Automations.Name, UpdateSourceTrigger=PropertyChanged}" Margin="0,4,0,10" Padding="8,6" />
-                        <TextBlock Text="{local:Loc AutomationPrompt}" FontSize="12" Foreground="#6B7465" />
-                        <TextBox Text="{Binding Automations.Prompt, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="72" Margin="0,4,0,10" Padding="8,6" />
-                        <DockPanel Margin="0,0,0,10">
-                            <Button DockPanel.Dock="Right" Content="{local:Loc AutomationChooseFolder}" Style="{StaticResource QuietButton}" Command="{Binding Automations.PickFolderCommand}" />
-                            <TextBlock Text="{Binding Automations.Folder}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                        </DockPanel>
-                        <WrapPanel Margin="0,0,0,10">
-                            <ComboBox ItemsSource="{Binding Automations.Intervals}" SelectedItem="{Binding Automations.SelectedInterval}" DisplayMemberPath="Label" MinWidth="160" Margin="0,0,8,8" />
-                            <ComboBox ItemsSource="{Binding Chat.Models}" SelectedItem="{Binding Automations.SelectedModel}" DisplayMemberPath="Name" MinWidth="180" Margin="0,0,8,8" />
-                            <TextBox Text="{Binding Automations.Hour, UpdateSourceTrigger=PropertyChanged}" Width="48" Margin="0,0,8,8" Padding="6,4" Visibility="{Binding Automations.ShowClock, Converter={StaticResource BoolVis}}" ToolTip="{local:Loc AutomationHour}" />
-                            <TextBox Text="{Binding Automations.Minute, UpdateSourceTrigger=PropertyChanged}" Width="48" Margin="0,0,8,8" Padding="6,4" Visibility="{Binding Automations.ShowClock, Converter={StaticResource BoolVis}}" ToolTip="{local:Loc AutomationMinute}" />
-                            <ComboBox ItemsSource="{Binding Automations.Days}" SelectedItem="{Binding Automations.SelectedDay}" DisplayMemberPath="Label" MinWidth="140" Margin="0,0,8,8" Visibility="{Binding Automations.ShowDay, Converter={StaticResource BoolVis}}" />
-                        </WrapPanel>
-                        <TextBlock Text="{Binding Automations.ScheduleCaption}" TextWrapping="Wrap" Foreground="#6B7465" Margin="0,0,0,10" Visibility="{Binding Automations.ShowClock, Converter={StaticResource BoolVis}}" />
-                        <ComboBox ItemsSource="{Binding Automations.Deliveries}" SelectedItem="{Binding Automations.SelectedDelivery}" DisplayMemberPath="Label" MinWidth="180" Margin="0,0,0,8" HorizontalAlignment="Left" />
-                        <TextBlock Text="{Binding Automations.DeliveryCaption}" TextWrapping="Wrap" Foreground="#6B7465" Margin="0,0,0,8" />
-                        <TextBlock Text="{Binding Automations.TelegramCaption}" TextWrapping="Wrap" Foreground="#6B7465" Margin="0,0,0,8" Visibility="{Binding Automations.ShowTelegram, Converter={StaticResource BoolVis}}" />
-                        <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
-                            <Button Content="{local:Loc AutomationTelegramOpen}" Command="{Binding Automations.LinkCommand}" Style="{StaticResource QuietButton}" Margin="0,0,8,0" Visibility="{Binding Automations.ShowTelegramLink, Converter={StaticResource BoolVis}}" />
-                            <Button Content="{local:Loc AutomationTelegramConfirm}" Command="{Binding Automations.ConfirmCommand}" Style="{StaticResource QuietButton}" Margin="0,0,8,0" Visibility="{Binding Automations.ShowTelegramConfirm, Converter={StaticResource BoolVis}}" />
-                            <Button Content="{local:Loc AutomationTelegramUnlink}" Command="{Binding Automations.UnlinkCommand}" Style="{StaticResource QuietButton}" Visibility="{Binding Automations.ShowTelegramUnlink, Converter={StaticResource BoolVis}}" />
-                        </StackPanel>
-                        <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-                            <Button Content="{Binding Automations.SubmitLabel}" Command="{Binding Automations.CreateCommand}" Style="{StaticResource PrimaryButton}" />
-                            <Button Content="{local:Loc AutomationCancel}" Command="{Binding Automations.CancelEditCommand}" Style="{StaticResource QuietButton}" Margin="8,0,0,0" Visibility="{Binding Automations.IsEditing, Converter={StaticResource BoolVis}}" />
-                        </StackPanel>
-                        <TextBlock Text="{Binding Automations.Status}" Foreground="#64765A" TextWrapping="Wrap" Margin="0,0,0,16" />
-                        <ItemsControl ItemsSource="{Binding Automations.Rows}">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
-                                    <Border BorderBrush="#E3E6DE" BorderThickness="0,0,0,1" Padding="0,10">
-                                        <DockPanel>
-                                            <WrapPanel DockPanel.Dock="Right" HorizontalAlignment="Right">
-                                                <Button Content="{local:Loc AutomationRun}" Style="{StaticResource QuietButton}" Command="{Binding RunCommand}" ToolTip="{Binding RunToolTip}" Margin="0,0,6,6" />
-                                                <Button Content="{Binding PauseLabel}" Style="{StaticResource QuietButton}" Command="{Binding PauseCommand}" Margin="0,0,6,6" Visibility="{Binding CanPause, Converter={StaticResource BoolVis}}" />
-                                                <Button Content="{local:Loc AutomationEdit}" Style="{StaticResource QuietButton}" Command="{Binding EditCommand}" Margin="0,0,6,6" />
-                                                <Button Content="{local:Loc AutomationHistory}" Style="{StaticResource QuietButton}" Command="{Binding HistoryCommand}" Margin="0,0,6,6" />
-                                                <Button Content="{local:Loc AutomationDelete}" Style="{StaticResource QuietButton}" Command="{Binding DeleteCommand}" Margin="0,0,0,6" />
-                                            </WrapPanel>
-                                            <StackPanel>
-                                                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
-                                                <TextBlock Text="{Binding Detail}" FontSize="12" Foreground="#6B7465" TextWrapping="Wrap" />
-                                            </StackPanel>
-                                        </DockPanel>
-                                    </Border>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                        <StackPanel Margin="0,18,0,0" Visibility="{Binding Automations.HistoryOpen, Converter={StaticResource BoolVis}}">
+                        <StackPanel Visibility="{Binding Automations.IsListOpen, Converter={StaticResource BoolVis}}">
                             <DockPanel Margin="0,0,0,8">
-                                <Button DockPanel.Dock="Right" Content="{local:Loc Close}" Style="{StaticResource QuietButton}" Command="{Binding Automations.CloseHistoryCommand}" />
-                                <TextBlock Text="{Binding Automations.HistoryTitle}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                <Button DockPanel.Dock="Right" Content="{local:Loc AutomationClose}" Style="{StaticResource QuietButton}" Command="{Binding Automations.CloseCommand}" />
+                                <TextBlock Text="{local:Loc Automations}" FontSize="22" FontWeight="SemiBold" />
                             </DockPanel>
-                            <TextBlock Text="{local:Loc AutomationHistoryEmpty}" Foreground="#6B7465" Visibility="{Binding Automations.HistoryEmpty, Converter={StaticResource BoolVis}}" />
-                            <ItemsControl ItemsSource="{Binding Automations.History}">
+                            <TextBlock Text="{local:Loc AutomationHint}" TextWrapping="Wrap" Foreground="#6B7465" Margin="0,0,0,12" />
+                            <Border Background="#F0F3EB" BorderBrush="#D9E2D0" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,14">
+                                <StackPanel>
+                                    <TextBlock TextWrapping="Wrap" Foreground="#4F5A48">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Text" Value="{local:Loc AutomationBackgroundOff}" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Preferences.BackgroundAutomations}" Value="True">
+                                                        <Setter Property="Text" Value="{local:Loc AutomationBackgroundOn}" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                    <Button Content="{local:Loc AutomationOpenSettings}" Style="{StaticResource QuietButton}" HorizontalAlignment="Left" Margin="0,8,0,0" Click="Settings_OnClick" />
+                                </StackPanel>
+                            </Border>
+                            <Button Content="{local:Loc AutomationNewTask}" Command="{Binding Automations.NewCommand}" Style="{StaticResource PrimaryButton}" HorizontalAlignment="Left" Margin="0,0,0,14" />
+                            <TextBlock Text="{Binding Automations.Status}" Foreground="#64765A" TextWrapping="Wrap" Margin="0,0,0,12" />
+                            <TextBlock Text="{local:Loc AutomationEmptyList}" Foreground="#6B7465" Margin="0,0,0,12" Visibility="{Binding Automations.HasRows, Converter={StaticResource BoolVis}, ConverterParameter=invert}" />
+                            <ItemsControl ItemsSource="{Binding Automations.Rows}">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <TextBlock Text="{Binding}" TextWrapping="Wrap" Margin="0,0,0,8" Foreground="#3C4638" />
+                                        <Border BorderBrush="#E3E6DE" BorderThickness="0,0,0,1" Padding="0,12">
+                                            <DockPanel>
+                                                <WrapPanel DockPanel.Dock="Right" HorizontalAlignment="Right" Margin="12,0,0,0">
+                                                    <Button Content="{local:Loc AutomationTest}" Style="{StaticResource QuietButton}" Command="{Binding TestCommand}" ToolTip="{Binding TestToolTip}" Margin="0,0,6,6" />
+                                                    <Button Content="{local:Loc AutomationRun}" Style="{StaticResource QuietButton}" Command="{Binding RunCommand}" ToolTip="{Binding RunToolTip}" Margin="0,0,6,6" />
+                                                    <Button Content="{local:Loc AutomationEdit}" Style="{StaticResource QuietButton}" Command="{Binding EditCommand}" Margin="0,0,6,6" />
+                                                    <Menu Background="Transparent" Margin="0,0,0,6">
+                                                        <MenuItem Header="{local:Loc AutomationMore}" FontSize="12">
+                                                            <MenuItem Header="{Binding PauseLabel}" Command="{Binding PauseCommand}" Visibility="{Binding CanPause, Converter={StaticResource BoolVis}}" />
+                                                            <MenuItem Header="{local:Loc AutomationHistory}" Command="{Binding HistoryCommand}" />
+                                                            <MenuItem Header="{local:Loc AutomationDelete}" Command="{Binding DeleteCommand}" />
+                                                        </MenuItem>
+                                                    </Menu>
+                                                </WrapPanel>
+                                                <StackPanel>
+                                                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
+                                                    <TextBlock Text="{Binding Detail}" FontSize="12" Foreground="#6B7465" TextWrapping="Wrap" Margin="0,4,0,0" />
+                                                    <TextBlock Text="{Binding NextDetail}" FontSize="12" Foreground="#6B7465" TextWrapping="Wrap" Margin="0,2,0,0" />
+                                                    <TextBlock Text="{Binding LastDetail}" FontSize="12" Foreground="#6B7465" TextWrapping="Wrap" Margin="0,2,0,0" />
+                                                </StackPanel>
+                                            </DockPanel>
+                                        </Border>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
+                            <StackPanel Margin="0,18,0,0" Visibility="{Binding Automations.HistoryOpen, Converter={StaticResource BoolVis}}">
+                                <DockPanel Margin="0,0,0,8">
+                                    <Button DockPanel.Dock="Right" Content="{local:Loc Close}" Style="{StaticResource QuietButton}" Command="{Binding Automations.CloseHistoryCommand}" />
+                                    <TextBlock Text="{Binding Automations.HistoryTitle}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                </DockPanel>
+                                <TextBlock Text="{local:Loc AutomationHistoryEmpty}" Foreground="#6B7465" Visibility="{Binding Automations.HistoryEmpty, Converter={StaticResource BoolVis}}" />
+                                <ItemsControl ItemsSource="{Binding Automations.History}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border BorderBrush="#E3E6DE" BorderThickness="0,0,0,1" Padding="0,10">
+                                                <DockPanel>
+                                                    <Button DockPanel.Dock="Right" Content="{local:Loc AutomationOpenResult}" Style="{StaticResource QuietButton}" Command="{Binding OpenCommand}" Visibility="{Binding CanOpen, Converter={StaticResource BoolVis}}" Margin="12,0,0,0" VerticalAlignment="Top" />
+                                                    <StackPanel>
+                                                        <TextBlock Text="{Binding Headline}" TextWrapping="Wrap" Foreground="#3C4638" />
+                                                        <TextBlock Text="{Binding ResultLine}" TextWrapping="Wrap" Foreground="#6B7465" FontSize="12" Margin="0,4,0,0" />
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </StackPanel>
+
+                        <StackPanel Visibility="{Binding Automations.IsEditorOpen, Converter={StaticResource BoolVis}}">
+                            <DockPanel Margin="0,0,0,12">
+                                <Button DockPanel.Dock="Right" Content="{local:Loc AutomationCancel}" Style="{StaticResource QuietButton}" Command="{Binding Automations.CancelEditCommand}" />
+                                <TextBlock Text="{Binding Automations.EditorTitle}" FontSize="22" FontWeight="SemiBold" TextWrapping="Wrap" />
+                            </DockPanel>
+                            <TextBlock Text="{local:Loc AutomationWhat}" FontWeight="SemiBold" Margin="0,0,0,6" />
+                            <TextBox Text="{Binding Automations.Prompt, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="88" Margin="0,0,0,14" Padding="8,6" AutomationProperties.Name="{local:Loc AutomationWhat}" />
+                            <TextBlock Text="{local:Loc AutomationWhen}" FontWeight="SemiBold" Margin="0,0,0,6" />
+                            <WrapPanel Margin="0,0,0,6">
+                                <ComboBox ItemsSource="{Binding Automations.Intervals}" SelectedItem="{Binding Automations.SelectedInterval}" DisplayMemberPath="Label" MinWidth="180" Margin="0,0,8,8" AutomationProperties.Name="{local:Loc AutomationWhen}" />
+                                <TextBox Text="{Binding Automations.ClockText, UpdateSourceTrigger=PropertyChanged}" Width="72" Margin="0,0,8,8" Padding="6,4" Visibility="{Binding Automations.ShowClock, Converter={StaticResource BoolVis}}" ToolTip="09:00" AutomationProperties.Name="{local:Loc AutomationHour}" />
+                                <ComboBox ItemsSource="{Binding Automations.Days}" SelectedItem="{Binding Automations.SelectedDay}" DisplayMemberPath="Label" MinWidth="140" Margin="0,0,8,8" Visibility="{Binding Automations.ShowDay, Converter={StaticResource BoolVis}}" />
+                            </WrapPanel>
+                            <TextBlock Text="{Binding Automations.ClockError}" Foreground="#93622D" TextWrapping="Wrap" Margin="0,0,0,8">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Visibility" Value="Visible" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Automations.ClockError}" Value="">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                            <TextBlock Text="{Binding Automations.ScheduleCaption}" TextWrapping="Wrap" Foreground="#6B7465" Margin="0,0,0,14" Visibility="{Binding Automations.ShowClock, Converter={StaticResource BoolVis}}" />
+                            <TextBlock Text="{local:Loc AutomationWhere}" FontWeight="SemiBold" Margin="0,0,0,6" />
+                            <ComboBox ItemsSource="{Binding Automations.Deliveries}" SelectedItem="{Binding Automations.SelectedDelivery}" DisplayMemberPath="Label" MinWidth="220" Margin="0,0,0,8" HorizontalAlignment="Left" AutomationProperties.Name="{local:Loc AutomationWhere}" />
+                            <TextBlock Text="{Binding Automations.DeliveryCaption}" TextWrapping="Wrap" Foreground="#6B7465" Margin="0,0,0,8">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Visibility" Value="Visible" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Automations.DeliveryCaption}" Value="">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                            <TextBlock Text="{Binding Automations.TelegramCaption}" TextWrapping="Wrap" Foreground="#6B7465" Margin="0,0,0,8" Visibility="{Binding Automations.ShowTelegram, Converter={StaticResource BoolVis}}" />
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
+                                <Button Content="{local:Loc AutomationTelegramOpen}" Command="{Binding Automations.LinkCommand}" Style="{StaticResource QuietButton}" Margin="0,0,8,0" Visibility="{Binding Automations.ShowTelegramLink, Converter={StaticResource BoolVis}}" />
+                                <Button Content="{local:Loc AutomationTelegramConfirm}" Command="{Binding Automations.ConfirmCommand}" Style="{StaticResource QuietButton}" Visibility="{Binding Automations.ShowTelegramConfirm, Converter={StaticResource BoolVis}}" />
+                            </StackPanel>
+                            <TextBlock Text="{Binding Automations.FolderCaption}" TextWrapping="Wrap" Foreground="#6B7465" Margin="0,0,0,6" />
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
+                                <Button Content="{local:Loc AutomationChooseFolder}" Style="{StaticResource QuietButton}" Command="{Binding Automations.PickFolderCommand}" Margin="0,0,8,0" />
+                                <Button Content="{local:Loc AutomationClearFolder}" Style="{StaticResource QuietButton}" Command="{Binding Automations.ClearFolderCommand}"
+                                        Visibility="{Binding Automations.ShowFolderDelivery, Converter={StaticResource BoolVis}, ConverterParameter=invert}" />
+                            </StackPanel>
+                            <Expander Header="{local:Loc AutomationMoreOptions}" Margin="0,0,0,14">
+                                <StackPanel Margin="0,10,0,0">
+                                    <TextBlock Text="{local:Loc AutomationName}" FontSize="12" Foreground="#6B7465" />
+                                    <TextBox Text="{Binding Automations.Name, UpdateSourceTrigger=PropertyChanged}" Margin="0,4,0,10" Padding="8,6" AutomationProperties.Name="{local:Loc AutomationName}" />
+                                    <TextBlock Text="{local:Loc Model}" FontSize="12" Foreground="#6B7465" />
+                                    <ComboBox ItemsSource="{Binding Chat.Models}" SelectedItem="{Binding Automations.SelectedModel}" DisplayMemberPath="Name" MinWidth="220" Margin="0,4,0,0" HorizontalAlignment="Left" AutomationProperties.Name="{local:Loc Model}" />
+                                </StackPanel>
+                            </Expander>
+                            <TextBlock Text="{Binding Automations.PlanSummary}" TextWrapping="Wrap" Foreground="#4F5A48" Margin="0,0,0,14" FontWeight="SemiBold" />
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                                <Button Content="{Binding Automations.SubmitLabel}" Command="{Binding Automations.CreateCommand}" Style="{StaticResource PrimaryButton}" />
+                                <Button Content="{local:Loc AutomationCancel}" Command="{Binding Automations.CancelEditCommand}" Style="{StaticResource QuietButton}" Margin="8,0,0,0" />
+                            </StackPanel>
+                            <TextBlock Text="{Binding Automations.Status}" Foreground="#64765A" TextWrapping="Wrap" />
                         </StackPanel>
                     </StackPanel>
                 </ScrollViewer>

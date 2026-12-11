@@ -15,6 +15,9 @@
   <data name="Copy" xml:space="preserve">
     <value>Copy</value>
   </data>
+  <data name="CopyToChat" xml:space="preserve">
+    <value>Copy to chat</value>
+  </data>
   <data name="Copied" xml:space="preserve">
     <value>Copied</value>
   </data>
@@ -109,15 +112,47 @@
     <value>Copy message</value>
   </data>
   <data name="Automations" xml:space="preserve"><value>Automations</value></data>
-  <data name="AutomationHint" xml:space="preserve"><value>A task opens a new chat on a schedule while Arni is running. With the tray option on, closing the window does not stop tasks. After a full exit, one missed run starts the next time Arni opens.</value></data>
+  <data name="AutomationHint" xml:space="preserve"><value>A task opens a new chat on a schedule while Arni is running. With the tray option on, closing the window does not stop tasks. After a full exit, one missed run starts the next time Arni opens. If the computer is off or asleep, the run cannot start on time.</value></data>
   <data name="AutomationName" xml:space="preserve"><value>Name</value></data>
   <data name="AutomationPrompt" xml:space="preserve"><value>Prompt</value></data>
+  <data name="AutomationWhat" xml:space="preserve"><value>What should Arni do?</value></data>
+  <data name="AutomationWhen" xml:space="preserve"><value>When?</value></data>
+  <data name="AutomationWhere" xml:space="preserve"><value>Where should the result go?</value></data>
+  <data name="AutomationNewTask" xml:space="preserve"><value>New task</value></data>
+  <data name="AutomationEditTitle" xml:space="preserve"><value>Edit “{0}”</value></data>
+  <data name="AutomationEmptyList" xml:space="preserve"><value>No tasks yet. Create the first one.</value></data>
+  <data name="AutomationMore" xml:space="preserve"><value>More</value></data>
+  <data name="AutomationMoreOptions" xml:space="preserve"><value>Advanced</value></data>
+  <data name="AutomationEnabled" xml:space="preserve"><value>On</value></data>
+  <data name="AutomationSchedulePaused" xml:space="preserve"><value>Schedule paused</value></data>
+  <data name="AutomationClockInvalid" xml:space="preserve"><value>Enter time as HH:MM, for example 09:00.</value></data>
+  <data name="AutomationSaved" xml:space="preserve"><value>Task saved.</value></data>
+  <data name="AutomationSavedNext" xml:space="preserve"><value>Schedule saved. Next run — {0}.</value></data>
+  <data name="AutomationBackgroundOn" xml:space="preserve"><value>After you close the window, Arni keeps running. A tray icon appears near the clock.</value></data>
+  <data name="AutomationBackgroundOff" xml:space="preserve"><value>After you close the window, tasks pause.</value></data>
+  <data name="AutomationOpenSettings" xml:space="preserve"><value>Open setting</value></data>
+  <data name="AutomationNoFolder" xml:space="preserve"><value>No folder</value></data>
+  <data name="AutomationFolderReading" xml:space="preserve"><value>Read files from folder “{0}”</value></data>
+  <data name="AutomationClearFolder" xml:space="preserve"><value>No folder</value></data>
+  <data name="AutomationDeliveryTelegramSummary" xml:space="preserve"><value>Summary to Telegram</value></data>
+  <data name="AutomationPlanManual" xml:space="preserve"><value>Manual: Arni will run “{0}” and send the result — {1}.</value></data>
+  <data name="AutomationPlanHourly" xml:space="preserve"><value>Every hour in {0} time, Arni will run “{1}” and send the result — {2}.</value></data>
+  <data name="AutomationPlanDaily" xml:space="preserve"><value>Every day at {0} in {1} time, Arni will run “{2}” and send the result — {3}.</value></data>
+  <data name="AutomationPlanWeekdays" xml:space="preserve"><value>On weekdays at {0} in {1} time, Arni will run “{2}” and send the result — {3}.</value></data>
+  <data name="AutomationPlanWeekly" xml:space="preserve"><value>Every week on {0} at {1} in {2} time, Arni will run “{3}” and send the result — {4}.</value></data>
+  <data name="AutomationPlanNeedTime" xml:space="preserve"><value>Enter a start time to see the schedule summary.</value></data>
+  <data name="AutomationReplyReady" xml:space="preserve"><value>Reply ready</value></data>
+  <data name="AutomationOpenResult" xml:space="preserve"><value>Open result</value></data>
+  <data name="AutomationTelegramNotDelivered" xml:space="preserve"><value>Telegram not delivered</value></data>
+  <data name="AutomationTest" xml:space="preserve"><value>Check in Arni</value></data>
+  <data name="AutomationTestTip" xml:space="preserve"><value>Run without sending to Telegram. The result stays in the task history.</value></data>
+  <data name="AutomationTestDone" xml:space="preserve"><value>Arni check finished. See the task history for the result.</value></data>
+  <data name="AutomationTriggerTest" xml:space="preserve"><value>Check</value></data>
   <data name="AutomationChooseFolder" xml:space="preserve"><value>Folder</value></data>
   <data name="AutomationCreate" xml:space="preserve"><value>Create</value></data>
   <data name="AutomationRun" xml:space="preserve"><value>Run</value></data>
   <data name="AutomationDelete" xml:space="preserve"><value>Delete</value></data>
   <data name="AutomationClose" xml:space="preserve"><value>Back to chat</value></data>
-  <data name="AutomationRepeat" xml:space="preserve"><value>Repeat on a schedule</value></data>
   <data name="AutomationNeedPrompt" xml:space="preserve"><value>Write a prompt.</value></data>
   <data name="AutomationBusy" xml:space="preserve"><value>Another reply is still running.</value></data>
   <data name="AutomationSignedOut" xml:space="preserve"><value>Sign in first.</value></data>
@@ -142,12 +177,28 @@
   <data name="AutomationNeedsAttentionDetail" xml:space="preserve"><value>The background run stopped because this action needs confirmation. An automation can only read the selected folder and search.</value></data>
   <data name="AutomationDeliveryArni" xml:space="preserve"><value>Only in Arni</value></data>
   <data name="AutomationDeliveryTelegram" xml:space="preserve"><value>Telegram</value></data>
+  <data name="AutomationDeliveryFolderCopy" xml:space="preserve"><value>Copy to folder</value></data>
+  <data name="AutomationDeliveryFolderSummary" xml:space="preserve"><value>Copy to folder</value></data>
+  <data name="AutomationDeliveryFolderHint" xml:space="preserve"><value>Arni itself creates the result file. The background agent cannot write files.</value></data>
+  <data name="AutomationFolderNeedSave" xml:space="preserve"><value>Choose a folder for the result copy.</value></data>
+  <data name="AutomationFolderSaving" xml:space="preserve"><value>A copy of the result will be saved to the “{0}” folder</value></data>
+  <data name="AutomationNeedFolder" xml:space="preserve"><value>Choose a folder for the result copy.</value></data>
+  <data name="AutomationFolderMissing" xml:space="preserve"><value>The selected folder was not found.</value></data>
+  <data name="AutomationDeliverySaved" xml:space="preserve"><value>Saved: {0}</value></data>
+  <data name="AutomationRunSaves" xml:space="preserve"><value>This run will save a copy of the result to the selected folder.</value></data>
   <data name="AutomationDeliveryLocal" xml:space="preserve"><value>The summary stays in Arni.</value></data>
   <data name="AutomationDeliveryTarget" xml:space="preserve"><value>A short summary will be sent to the private chat {0}.</value></data>
   <data name="AutomationDeliveryFolder" xml:space="preserve"><value>The summary may contain data from the selected folder.</value></data>
   <data name="AutomationTelegramOpen" xml:space="preserve"><value>Open Telegram</value></data>
   <data name="AutomationTelegramConfirm" xml:space="preserve"><value>Confirm link</value></data>
-  <data name="AutomationTelegramUnlink" xml:space="preserve"><value>Unlink</value></data>
+  <data name="AutomationTelegramUnlink" xml:space="preserve"><value>Unlink Telegram</value></data>
+  <data name="SettingsTelegram" xml:space="preserve"><value>Telegram</value></data>
+  <data name="SettingsTelegramSignIn" xml:space="preserve"><value>Sign in to manage the Telegram link.</value></data>
+  <data name="SettingsTelegramNone" xml:space="preserve"><value>No private chat linked. You can link one in Automations when you choose Telegram delivery.</value></data>
+  <data name="SettingsTelegramLinked" xml:space="preserve"><value>A private Telegram chat is linked.</value></data>
+  <data name="SettingsTelegramLinkedNamed" xml:space="preserve"><value>Private chat {0} is linked.</value></data>
+  <data name="SettingsTelegramUnlinkHint" xml:space="preserve"><value>Unlinking applies to the whole account and every task that sends a Telegram summary.</value></data>
+  <data name="SettingsTelegramUnlinked" xml:space="preserve"><value>Telegram unlinked.</value></data>
   <data name="AutomationTelegramWaiting" xml:space="preserve"><value>Open the link in a private chat, then come back.</value></data>
   <data name="AutomationTelegramMatched" xml:space="preserve"><value>Found account {0}. Confirm the link.</value></data>
   <data name="AutomationTelegramNone" xml:space="preserve"><value>Link a private Telegram chat first.</value></data>
@@ -352,6 +403,12 @@ to work on files with Arni.</value>
   </data>
   <data name="McpAuthorization" xml:space="preserve">
     <value>Authorization</value>
+  </data>
+  <data name="FieldRequired" xml:space="preserve">
+    <value>required</value>
+  </data>
+  <data name="FieldOptional" xml:space="preserve">
+    <value>optional</value>
   </data>
   <data name="McpSaved" xml:space="preserve">
     <value>Token saved</value>

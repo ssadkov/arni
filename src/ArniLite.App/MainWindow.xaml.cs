@@ -92,10 +92,12 @@ namespace ArniLite
 
         protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
         {
-            if (!_exit && IsVisible && _model.Preferences.BackgroundAutomations)
+            // Stay resident whenever background mode is on — including a second Close
+            // while already hidden, which used to tear down the process and orphan the tray icon.
+            if (!_exit && _model.Preferences.BackgroundAutomations)
             {
                 e.Cancel = true;
-                Dispatcher.BeginInvoke(new System.Action(HideToTray));
+                if (IsVisible) Dispatcher.BeginInvoke(new System.Action(HideToTray));
                 return;
             }
 
@@ -108,7 +110,13 @@ namespace ArniLite
             Show();
             if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
             Activate();
+            FocusDraft();
+        }
+
+        public void FocusDraft()
+        {
             Draft.Focus();
+            Draft.CaretIndex = Draft.Text == null ? 0 : Draft.Text.Length;
         }
 
         private void OnLanguageChanged(object? sender, System.EventArgs e)

@@ -454,9 +454,9 @@ namespace ArniLite
         }
 
         public string AutomationReply { get; private set; } = string.Empty;
+        public string AutomationChatId { get; private set; } = string.Empty;
         public event System.Action TextGrew;
         public event EventHandler ChatShown;
-        public event EventHandler<ChatScheduleRequest> ScheduleRequested;
 
         public async Task LoadAccountAsync()
         {
@@ -600,14 +600,6 @@ namespace ArniLite
                 return;
             }
 
-            var lane = _lane;
-            lane.Busy = true;
-            lane.ModelId = string.IsNullOrEmpty(_selectedModel) ? (_selectedCatalog == null ? string.Empty : _selectedCatalog.Id) : _selectedModel;
-            _diagnostics.Write("turn_start", phase: string.IsNullOrEmpty(lane.Workspace.Root) ? "general" : "project");
-            lane.TurnCancellation = new CancellationTokenSource();
-            lane.StreamTimer.Start();
-            SetActivity(lane, StringCatalog.Get("Thinking"), true);
-            Draft = string.Empty;
             var images = new List<ChatImagePart>();
             foreach (var attachment in Attachments)
             {
@@ -622,8 +614,30 @@ namespace ArniLite
                 }
             }
 
+            Draft = string.Empty;
             Attachments.Clear();
             _pastedImages = 0;
+            // Busy must flip before RaiseAll so listeners waiting on IsBusy=false do not finish early.
+            await SendOnLaneAsync(_lane, text, images).ConfigureAwait(true);
+        }
+
+        private async Task SendOnLaneAsync(ChatLane lane, string text, List<ChatImagePart> images)
+        {
+            if (lane == null || (string.IsNullOrWhiteSpace(text) && (images == null || images.Count == 0)))
+            {
+                return;
+            }
+
+            lane.Busy = true;
+            if (string.IsNullOrEmpty(lane.ModelId))
+            {
+                lane.ModelId = string.IsNullOrEmpty(_selectedModel) ? (_selectedCatalog == null ? string.Empty : _selectedCatalog.Id) : _selectedModel;
+            }
+
+            _diagnostics.Write("turn_start", phase: string.IsNullOrEmpty(lane.Workspace.Root) ? "general" : "project");
+            lane.TurnCancellation = new CancellationTokenSource();
+            lane.StreamTimer.Start();
+            SetActivity(lane, StringCatalog.Get("Thinking"), true);
             RaiseAll();
             RebuildChatRows();
             lane.RunStatus = string.Empty;
@@ -636,7 +650,7 @@ namespace ArniLite
                 }
 
                 EnsureSystem(lane);
-                var user = new ChatMessage { Role = "user", Content = text, Images = images.Count == 0 ? null : images, ModelId = lane.ModelId };
+                var user = new ChatMessage { Role = "user", Content = text, Images = images == null || images.Count == 0 ? null : images, ModelId = lane.ModelId };
                 lane.History.Add(user);
                 _historyStore.Append(lane.ChatId, user);
                 AddRow(lane, user);
@@ -646,7 +660,7 @@ namespace ArniLite
                 IToolExecutor tools = lane.Background
                     ? new BackgroundToolGate(lane.Tools, !string.IsNullOrEmpty(lane.Workspace.Root))
                     : lane.Tools;
-                var result = await orchestrator.RunAsync(lane.History, true, lane, new VisibleTools(this, lane, tools), text => AppendLive(lane, text), lane.TurnCancellation.Token).ConfigureAwait(true);
+                var result = await orchestrator.RunAsync(lane.History, true, lane, new VisibleTools(this, lane, tools), delta => AppendLive(lane, delta), lane.TurnCancellation.Token).ConfigureAwait(true);
                 lane.RunStatus = result.Status ?? string.Empty;
                 _diagnostics.Write("turn_complete", phase: result.Status);
                 FlushPendingText(lane);
@@ -686,11 +700,7 @@ namespace ArniLite
                 lane.Busy = false;
                 lane.PermissionVisible = false;
                 SetActivity(lane, string.Empty, false);
-                if (lane != _lane)
-                {
-                    _lanes.Remove(lane.ChatId);
-                }
-                else
+                if (lane == _lane)
                 {
                     Notify(nameof(PermissionVisible));
                     Preview = string.Empty;
@@ -931,67 +941,41 @@ namespace ArniLite
                 return "empty";
             }
 
-            if (!CanNavigate)
+            if (_inputLocked)
             {
                 return "busy";
             }
 
+            AutomationReply = string.Empty;
+            AutomationChatId = string.Empty;
+            ChatLane lane = null;
             try
             {
-                if (string.IsNullOrWhiteSpace(folder))
-                {
-                    StartChat(null);
-                }
-                else
-                {
-                    var probe = new WorkspaceService();
-                    probe.SetRoot(folder);
-                    StartChat(folder);
-                }
-
-                var lane = _lane;
+                var chatId = _historyStore.AllocateChatId();
+                lane = CreateLane(chatId);
                 lane.Background = true;
-                using var stop = cancellationToken.Register(() => lane.TurnCancellation?.Cancel());
+                _lanes[chatId] = lane;
+                if (!string.IsNullOrWhiteSpace(folder))
+                {
+                    lane.Workspace.SetRoot(folder);
+                    BindCurrentChatFolder(lane);
+                }
 
                 if (!string.IsNullOrWhiteSpace(modelId))
                 {
-                    CatalogModel match = null;
-                    foreach (var model in Models)
-                    {
-                        if (model.Id == modelId)
-                        {
-                            match = model;
-                            break;
-                        }
-                    }
-
-                    if (match != null)
-                    {
-                        SelectedCatalog = match;
-                    }
-                    else
-                    {
-                        SelectedModel = modelId;
-                    }
+                    lane.ModelId = modelId;
                 }
 
-                Draft = prompt.Trim();
-                AutomationReply = string.Empty;
-                try
+                using var stop = cancellationToken.Register(() => lane.TurnCancellation?.Cancel());
+                await SendOnLaneAsync(lane, prompt.Trim(), new List<ChatImagePart>()).ConfigureAwait(true);
+                if (cancellationToken.IsCancellationRequested)
                 {
-                    await SendAsync().ConfigureAwait(true);
-                    if (cancellationToken.IsCancellationRequested)
-                    {
-                        return "stopped";
-                    }
+                    return "stopped";
+                }
 
-                    AutomationReply = LastAssistant(lane);
-                    return lane.RunStatus == "needs_attention" ? "attention" : string.Empty;
-                }
-                finally
-                {
-                    lane.Background = false;
-                }
+                AutomationChatId = chatId;
+                AutomationReply = LastAssistant(lane);
+                return lane.RunStatus == "needs_attention" ? "attention" : string.Empty;
             }
             catch (OperationCanceledException)
             {
@@ -1001,6 +985,23 @@ namespace ArniLite
             {
                 return ex.Message;
             }
+            finally
+            {
+                if (lane != null)
+                {
+                    lane.Background = false;
+                }
+            }
+        }
+
+        public void OpenAutomationResult(string chatId)
+        {
+            if (string.IsNullOrWhiteSpace(chatId) || !CanNavigate)
+            {
+                return;
+            }
+
+            OpenChat(chatId);
         }
 
         private static string LastAssistant(ChatLane lane)
@@ -1054,8 +1055,6 @@ namespace ArniLite
                 }
             }
 
-            var schedule = message.Role == "user" && !string.IsNullOrWhiteSpace(message.Content);
-            var scheduled = false;
             for (var i = 0; i < parts.Count; i++)
             {
                 if (parts[i].Text.Length == 0)
@@ -1063,17 +1062,7 @@ namespace ArniLite
                     continue;
                 }
 
-                Action repeat = null;
-                if (schedule && !scheduled)
-                {
-                    var prompt = message.Content;
-                    var modelId = message.ModelId;
-                    var owner = lane;
-                    repeat = () => ScheduleRequested?.Invoke(this, new ChatScheduleRequest(prompt, owner.Workspace.Root, modelId));
-                    scheduled = true;
-                }
-
-                lane.Items.Add(new TranscriptRow(title, parts[i].Text, parts[i].IsCode, ResponseCopy.Text(message.Content, parts[i].IsCode, parts[i].Text), repeat));
+                lane.Items.Add(new TranscriptRow(title, parts[i].Text, parts[i].IsCode, ResponseCopy.Text(message.Content, parts[i].IsCode, parts[i].Text)));
             }
         }
 
@@ -1859,14 +1848,13 @@ namespace ArniLite
         private bool _copied;
         private DispatcherTimer _copiedTimer;
 
-        public TranscriptRow(string title, string body, bool code, string copyText = null, Action schedule = null)
+        public TranscriptRow(string title, string body, bool code, string copyText = null)
         {
             Title = title ?? string.Empty;
             _body = body ?? string.Empty;
             IsCode = code;
             _copyText = copyText;
             CopyCommand = new RelayCommand(Copy);
-            if (schedule != null) ScheduleCommand = new RelayCommand(schedule);
         }
 
         public string Title { get; }
@@ -1946,9 +1934,7 @@ namespace ArniLite
         public bool IsCodeBlock => IsCode && !IsTool;
         public bool IsUser => Title == "Вы";
         public bool PreferMono => IsCode || !IsUser;
-        public bool CanSchedule => ScheduleCommand != null;
         public ICommand CopyCommand { get; }
-        public ICommand ScheduleCommand { get; }
 
         public string Body
         {
@@ -1960,20 +1946,6 @@ namespace ArniLite
         {
             Body += text;
         }
-    }
-
-    public sealed class ChatScheduleRequest : EventArgs
-    {
-        public ChatScheduleRequest(string prompt, string folder, string modelId)
-        {
-            Prompt = prompt ?? string.Empty;
-            Folder = folder ?? string.Empty;
-            ModelId = modelId ?? string.Empty;
-        }
-
-        public string Prompt { get; }
-        public string Folder { get; }
-        public string ModelId { get; }
     }
 
     public sealed class SideEntry

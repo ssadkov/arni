@@ -89,26 +89,28 @@ namespace ArniLite
                 }
 
                 var previews = new List<Image>();
-                var text = new TextBlock
+                var paragraph = new Paragraph
                 {
-                    Foreground = foreground,
-                    TextWrapping = block.Kind == MarkdownKind.Table ? TextWrapping.NoWrap : TextWrapping.Wrap,
+                    Margin = new Thickness(0),
                     FontFamily = block.Kind == MarkdownKind.Table ? CodeFont : InterfaceFont,
                     FontSize = FontSizeFor(block),
-                    Margin = new Thickness(0, block.Kind == MarkdownKind.Heading ? 8 : 0, 0, 2),
+                    Foreground = foreground,
+                    TextAlignment = TextAlignment.Left,
                 };
+
                 for (var runIndex = 0; runIndex < block.Runs.Count; runIndex++)
                 {
                     var run = block.Runs[runIndex];
                     if (run.Break)
                     {
-                        text.Inlines.Add(new LineBreak());
+                        paragraph.Inlines.Add(new LineBreak());
                         continue;
                     }
 
                     var inline = new Run(run.Text)
                     {
                         FontWeight = run.Bold || block.Kind == MarkdownKind.Heading ? FontWeights.SemiBold : FontWeights.Normal,
+                        Foreground = foreground,
                     };
                     if (run.Code && block.Kind != MarkdownKind.Table)
                     {
@@ -120,14 +122,15 @@ namespace ArniLite
                         var link = new Hyperlink(inline)
                         {
                             NavigateUri = uri,
-                            Cursor = System.Windows.Input.Cursors.Hand,
+                            Cursor = Cursors.Hand,
+                            Foreground = foreground,
                         };
-                        link.PreviewMouseLeftButtonUp += (_, args) =>
+                        link.Click += (_, args) =>
                         {
                             args.Handled = true;
                             OpenTarget(uri);
                         };
-                        text.Inlines.Add(link);
+                        paragraph.Inlines.Add(link);
                         if (TryLocalImage(uri, out var preview))
                         {
                             previews.Add(PreviewImage(uri, preview));
@@ -135,9 +138,32 @@ namespace ArniLite
                     }
                     else
                     {
-                        text.Inlines.Add(inline);
+                        paragraph.Inlines.Add(inline);
                     }
                 }
+
+                var box = new FitRichTextBox
+                {
+                    Document = new FlowDocument(paragraph)
+                    {
+                        PagePadding = new Thickness(0),
+                        TextAlignment = TextAlignment.Left,
+                        FontFamily = paragraph.FontFamily,
+                        FontSize = paragraph.FontSize,
+                        Foreground = foreground,
+                    },
+                    Foreground = foreground,
+                    FontFamily = paragraph.FontFamily,
+                    FontSize = paragraph.FontSize,
+                    Margin = new Thickness(0, block.Kind == MarkdownKind.Heading ? 8 : 0, 0, 2),
+                    WrapContent = block.Kind != MarkdownKind.Table,
+                };
+                if (block.Kind == MarkdownKind.Table)
+                {
+                    box.Document.PageWidth = 4096;
+                }
+
+                TranscriptSelection.Attach(box);
 
                 if (block.Kind == MarkdownKind.Table)
                 {
@@ -145,13 +171,13 @@ namespace ArniLite
                     {
                         HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
                         VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
-                        Content = text,
+                        Content = box,
                         Margin = new Thickness(0, 4, 0, 6),
                     });
                 }
                 else
                 {
-                    Children.Add(text);
+                    Children.Add(box);
                 }
 
                 for (var previewIndex = 0; previewIndex < previews.Count; previewIndex++)

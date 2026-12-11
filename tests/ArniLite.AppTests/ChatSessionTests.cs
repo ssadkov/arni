@@ -55,31 +55,6 @@ namespace ArniLite.AppTests
         });
 
         [Fact]
-        public Task RepeatingARequestFillsTheScheduleFormFromThatChat() => OnDispatcher(() =>
-        {
-            using var fixture = new SessionFixture();
-            var prompt = "Сначала текст\n```\nкод\n```";
-            fixture.History.Append(fixture.ChatA, new ChatMessage { Role = "user", Content = prompt, ModelId = "test/model-a" });
-            var session = fixture.CreateSession();
-            session.Models.Add(new CatalogModel { Id = "test/model-b", Name = "B" });
-            session.Models.Add(new CatalogModel { Id = "test/model-a", Name = "A" });
-            session.SelectedCatalog = session.Models[0];
-            var automations = new AutomationListViewModel(session, () => false, new AutomationCatalog(Path.Combine(fixture.DirectoryPath, "automations.json")));
-            session.ScheduleRequested += (_, request) => automations.FillFromChat(request.Prompt, request.Folder, request.ModelId);
-            session.OpenChatCommand.Execute(fixture.ChatA);
-            Assert.Contains(session.Items, row => row.Body == "код" && !row.CanSchedule);
-            var row = session.Items.First(item => item.CanSchedule && item.Body.StartsWith("Сначала", StringComparison.Ordinal));
-            row.ScheduleCommand.Execute(null);
-            Assert.True(automations.IsOpen);
-            Assert.Equal(prompt, automations.Prompt);
-            Assert.Equal(fixture.ProjectA, automations.Folder);
-            Assert.Equal("test/model-a", automations.SelectedModel.Id);
-            Assert.StartsWith("Сначала текст", automations.Name, StringComparison.Ordinal);
-            automations.Stop();
-            return Task.CompletedTask;
-        });
-
-        [Fact]
         public Task PauseSkipsMissedRunsAndEditKeepsTheSameTask() => OnDispatcher(() =>
         {
             using var fixture = new SessionFixture();
@@ -115,7 +90,7 @@ namespace ArniLite.AppTests
             catalog.Save();
             var reloaded = new AutomationListViewModel(session, () => false, new AutomationCatalog(path));
             reloaded.Rows[0].HistoryCommand.Execute(null);
-            Assert.Contains(reloaded.History, line => line.Contains("По расписанию") && line.Contains("Model A") && line.Contains("Выполнено"));
+            Assert.Contains(reloaded.History, row => row.Headline.Contains("По расписанию") && row.Headline.Contains("Model A") && row.ResultLine.Contains("Ответ готов"));
             reloaded.Rows[0].PauseCommand.Execute(null);
             var resumed = new AutomationCatalog(path).Items[0];
             Assert.False(resumed.Paused);

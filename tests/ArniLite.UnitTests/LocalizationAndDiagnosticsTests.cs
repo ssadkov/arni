@@ -29,7 +29,7 @@ namespace ArniLite.UnitTests
                 {
                     var text = translated.GetString(key)!;
                     Assert.False(string.IsNullOrWhiteSpace(text), key);
-                    string.Format(CultureInfo.InvariantCulture, text, "one", "two", "three");
+                    string.Format(CultureInfo.InvariantCulture, text, "one", "two", "three", "four", "five");
                 }
             }
         }

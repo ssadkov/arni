@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Threading;
+using System.Threading.Tasks;
 using System.Windows;
 using ArniLite.Windows;
 using ArniLite.Core;
@@ -17,6 +18,8 @@ namespace ArniLite
         protected override void OnStartup(StartupEventArgs e)
         {
             DispatcherUnhandledException += OnDispatcherUnhandledException;
+            AppDomain.CurrentDomain.UnhandledException += OnDomainUnhandledException;
+            TaskScheduler.UnobservedTaskException += OnUnobservedTaskException;
             var preferences = new PreferencesStore();
             StringCatalog.SetLanguage(preferences.Value.Language);
             DiagnosticLog.Current.Write("app_start", phase: AppVersion.Display + "-" + AppVersion.Platform);
@@ -76,12 +79,31 @@ namespace ArniLite
 
         private static void OnDispatcherUnhandledException(object sender, System.Windows.Threading.DispatcherUnhandledExceptionEventArgs args)
         {
-            DiagnosticLog.Current.Write("unhandled_exception", exception: args.Exception);
+            WriteCrash(args.Exception, "unhandled_exception");
+            // Keep the process alive so a tray icon is not orphaned until the next hover.
+            args.Handled = true;
+        }
+
+        private static void OnDomainUnhandledException(object sender, UnhandledExceptionEventArgs args)
+        {
+            WriteCrash(args.ExceptionObject as Exception, "domain_unhandled_exception");
+        }
+
+        private static void OnUnobservedTaskException(object sender, UnobservedTaskExceptionEventArgs args)
+        {
+            WriteCrash(args.Exception, "unobserved_task_exception");
+            args.SetObserved();
+        }
+
+        private static void WriteCrash(Exception exception, string name)
+        {
+            if (exception == null) return;
+            DiagnosticLog.Current.Write(name, exception: exception);
             try
             {
                 var directory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Arnion", "ArniLite");
                 Directory.CreateDirectory(directory);
-                File.AppendAllText(Path.Combine(directory, "crash.log"), DateTimeOffset.Now.ToString("o") + Environment.NewLine + args.Exception + Environment.NewLine);
+                File.AppendAllText(Path.Combine(directory, "crash.log"), DateTimeOffset.Now.ToString("o") + Environment.NewLine + exception + Environment.NewLine);
             }
             catch (Exception)
             {

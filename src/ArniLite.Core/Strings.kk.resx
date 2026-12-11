@@ -15,6 +15,9 @@
   <data name="Copy" xml:space="preserve">
     <value>Көшіру</value>
   </data>
+  <data name="CopyToChat" xml:space="preserve">
+    <value>Чатқа көшіру</value>
+  </data>
   <data name="Copied" xml:space="preserve">
     <value>Көшірілді</value>
   </data>
@@ -109,15 +112,47 @@
     <value>Хабарламаны көшіру</value>
   </data>
   <data name="Automations" xml:space="preserve"><value>Автоматтандыру</value></data>
-  <data name="AutomationHint" xml:space="preserve"><value>Тапсырма Arni ашық тұрғанда кесте бойынша жаңа чат ашады. Трейде жалғастыру қосылса, терезені жабу тапсырмаларды тоқтатпайды. Толық шыққаннан кейін бір өткізілген іске қосу келесі ашуда орындалады.</value></data>
+  <data name="AutomationHint" xml:space="preserve"><value>Тапсырма Arni ашық тұрғанда кесте бойынша жаңа чат ашады. Трейде жалғастыру қосылса, терезені жабу тапсырмаларды тоқтатпайды. Толық шыққаннан кейін бір өткізілген іске қосу келесі ашуда орындалады. Компьютер өшірулі немесе ұйықтап тұрса, белгіленген уақытта іске қосу мүмкін емес.</value></data>
   <data name="AutomationName" xml:space="preserve"><value>Атауы</value></data>
   <data name="AutomationPrompt" xml:space="preserve"><value>Тапсырма</value></data>
+  <data name="AutomationWhat" xml:space="preserve"><value>Не істеу керек?</value></data>
+  <data name="AutomationWhen" xml:space="preserve"><value>Қашан?</value></data>
+  <data name="AutomationWhere" xml:space="preserve"><value>Нәтижені қайда жіберу?</value></data>
+  <data name="AutomationNewTask" xml:space="preserve"><value>Жаңа тапсырма</value></data>
+  <data name="AutomationEditTitle" xml:space="preserve"><value>«{0}» өзгерту</value></data>
+  <data name="AutomationEmptyList" xml:space="preserve"><value>Әзірге тапсырма жоқ. Біріншісін жасаңыз.</value></data>
+  <data name="AutomationMore" xml:space="preserve"><value>Тағы</value></data>
+  <data name="AutomationMoreOptions" xml:space="preserve"><value>Қосымша</value></data>
+  <data name="AutomationEnabled" xml:space="preserve"><value>Қосулы</value></data>
+  <data name="AutomationSchedulePaused" xml:space="preserve"><value>Кесте тоқтатылған</value></data>
+  <data name="AutomationClockInvalid" xml:space="preserve"><value>Уақытты СС:ММ түрінде жазыңыз, мысалы 09:00.</value></data>
+  <data name="AutomationSaved" xml:space="preserve"><value>Тапсырма сақталды.</value></data>
+  <data name="AutomationSavedNext" xml:space="preserve"><value>Кесте сақталды. Келесі іске қосу — {0}.</value></data>
+  <data name="AutomationBackgroundOn" xml:space="preserve"><value>Терезені жапқаннан кейін Arni жұмысын жалғастырады. Белгі сағат қасында пайда болады.</value></data>
+  <data name="AutomationBackgroundOff" xml:space="preserve"><value>Терезені жапқаннан кейін тапсырмалар тоқтайды.</value></data>
+  <data name="AutomationOpenSettings" xml:space="preserve"><value>Баптауды ашу</value></data>
+  <data name="AutomationNoFolder" xml:space="preserve"><value>Қалтасыз</value></data>
+  <data name="AutomationFolderReading" xml:space="preserve"><value>«{0}» қалтасынан файл оқу</value></data>
+  <data name="AutomationClearFolder" xml:space="preserve"><value>Қалтасыз</value></data>
+  <data name="AutomationDeliveryTelegramSummary" xml:space="preserve"><value>Telegram-ға қысқаша</value></data>
+  <data name="AutomationPlanManual" xml:space="preserve"><value>Қолмен: Arni «{0}» орындап, нәтижені жібереді — {1}.</value></data>
+  <data name="AutomationPlanHourly" xml:space="preserve"><value>Әр сағат сайын {0} уақыты бойынша Arni «{1}» орындап, нәтижені жібереді — {2}.</value></data>
+  <data name="AutomationPlanDaily" xml:space="preserve"><value>Күн сайын {0}-де {1} уақыты бойынша Arni «{2}» орындап, нәтижені жібереді — {3}.</value></data>
+  <data name="AutomationPlanWeekdays" xml:space="preserve"><value>Жұмыс күндері {0}-де {1} уақыты бойынша Arni «{2}» орындап, нәтижені жібереді — {3}.</value></data>
+  <data name="AutomationPlanWeekly" xml:space="preserve"><value>Әр апта {0} күні {1}-де {2} уақыты бойынша Arni «{3}» орындап, нәтижені жібереді — {4}.</value></data>
+  <data name="AutomationPlanNeedTime" xml:space="preserve"><value>Кесте қорытындысын көру үшін іске қосу уақытын енгізіңіз.</value></data>
+  <data name="AutomationReplyReady" xml:space="preserve"><value>Жауап дайын</value></data>
+  <data name="AutomationOpenResult" xml:space="preserve"><value>Нәтижені ашу</value></data>
+  <data name="AutomationTelegramNotDelivered" xml:space="preserve"><value>Telegram жеткізілмеді</value></data>
+  <data name="AutomationTest" xml:space="preserve"><value>Arni-де тексеру</value></data>
+  <data name="AutomationTestTip" xml:space="preserve"><value>Telegram-ға жібермей іске қосу. Нәтиже тапсырма тарихында қалады.</value></data>
+  <data name="AutomationTestDone" xml:space="preserve"><value>Arni тексеруі аяқталды. Нәтиже тарихта.</value></data>
+  <data name="AutomationTriggerTest" xml:space="preserve"><value>Тексеру</value></data>
   <data name="AutomationChooseFolder" xml:space="preserve"><value>Қалта</value></data>
   <data name="AutomationCreate" xml:space="preserve"><value>Жасау</value></data>
   <data name="AutomationRun" xml:space="preserve"><value>Іске қосу</value></data>
   <data name="AutomationDelete" xml:space="preserve"><value>Жою</value></data>
   <data name="AutomationClose" xml:space="preserve"><value>Чатқа</value></data>
-  <data name="AutomationRepeat" xml:space="preserve"><value>Кесте бойынша қайталау</value></data>
   <data name="AutomationNeedPrompt" xml:space="preserve"><value>Тапсырманы жазыңыз.</value></data>
   <data name="AutomationBusy" xml:space="preserve"><value>Басқа жауап әлі жүріп жатыр.</value></data>
   <data name="AutomationSignedOut" xml:space="preserve"><value>Алдымен кіріңіз.</value></data>
@@ -142,12 +177,28 @@
   <data name="AutomationNeedsAttentionDetail" xml:space="preserve"><value>Фондық іске қосу тоқтады: бұл әрекетке растау керек. Автоматтандыруда таңдалған қалтаны оқу және іздеу ғана бар.</value></data>
   <data name="AutomationDeliveryArni" xml:space="preserve"><value>Тек Arni-де</value></data>
   <data name="AutomationDeliveryTelegram" xml:space="preserve"><value>Telegram</value></data>
+  <data name="AutomationDeliveryFolderCopy" xml:space="preserve"><value>Қалтаға көшірме</value></data>
+  <data name="AutomationDeliveryFolderSummary" xml:space="preserve"><value>Қалтаға көшірме</value></data>
+  <data name="AutomationDeliveryFolderHint" xml:space="preserve"><value>Нәтиже файлын Arni өзі жасайды. Фондық агент файл жаза алмайды.</value></data>
+  <data name="AutomationFolderNeedSave" xml:space="preserve"><value>Нәтиже көшірмесін сақтау үшін қалтаны таңдаңыз.</value></data>
+  <data name="AutomationFolderSaving" xml:space="preserve"><value>Нәтиже көшірмесі «{0}» қалтасына сақталады</value></data>
+  <data name="AutomationNeedFolder" xml:space="preserve"><value>Нәтиже көшірмесі үшін қалтаны таңдаңыз.</value></data>
+  <data name="AutomationFolderMissing" xml:space="preserve"><value>Таңдалған қалта табылмады.</value></data>
+  <data name="AutomationDeliverySaved" xml:space="preserve"><value>Сақталды: {0}</value></data>
+  <data name="AutomationRunSaves" xml:space="preserve"><value>Іске қосу нәтиже көшірмесін таңдалған қалтаға сақтайды.</value></data>
   <data name="AutomationDeliveryLocal" xml:space="preserve"><value>Қысқаша мәтін Arni-де қалады.</value></data>
   <data name="AutomationDeliveryTarget" xml:space="preserve"><value>Қысқаша мәтін {0} жеке чатына жіберіледі.</value></data>
   <data name="AutomationDeliveryFolder" xml:space="preserve"><value>Мәтінде таңдалған қалтаның деректері болуы мүмкін.</value></data>
   <data name="AutomationTelegramOpen" xml:space="preserve"><value>Telegram ашу</value></data>
   <data name="AutomationTelegramConfirm" xml:space="preserve"><value>Байланысты растау</value></data>
-  <data name="AutomationTelegramUnlink" xml:space="preserve"><value>Ажырату</value></data>
+  <data name="AutomationTelegramUnlink" xml:space="preserve"><value>Telegram-ды ажырату</value></data>
+  <data name="SettingsTelegram" xml:space="preserve"><value>Telegram</value></data>
+  <data name="SettingsTelegramSignIn" xml:space="preserve"><value>Telegram байланысын басқару үшін аккаунтқа кіріңіз.</value></data>
+  <data name="SettingsTelegramNone" xml:space="preserve"><value>Жеке чат байланыстырылмаған. Байланыстыруды «Автоматтандыру» бөлімінде Telegram жеткізуін таңдағанда жасауға болады.</value></data>
+  <data name="SettingsTelegramLinked" xml:space="preserve"><value>Telegram жеке чаты байланыстырылған.</value></data>
+  <data name="SettingsTelegramLinkedNamed" xml:space="preserve"><value>{0} жеке чаты байланыстырылған.</value></data>
+  <data name="SettingsTelegramUnlinkHint" xml:space="preserve"><value>Ажырату бүкіл аккаунтқа және Telegram-ға жіберетін барлық тапсырмаларға әсер етеді.</value></data>
+  <data name="SettingsTelegramUnlinked" xml:space="preserve"><value>Telegram ажыратылды.</value></data>
   <data name="AutomationTelegramWaiting" xml:space="preserve"><value>Сілтемені жеке чатта ашып, осында оралыңыз.</value></data>
   <data name="AutomationTelegramMatched" xml:space="preserve"><value>{0} аккаунты табылды. Байланысты растаңыз.</value></data>
   <data name="AutomationTelegramNone" xml:space="preserve"><value>Алдымен Telegram жеке чатын байланыстырыңыз.</value></data>
@@ -352,6 +403,12 @@
   </data>
   <data name="McpAuthorization" xml:space="preserve">
     <value>Authorization</value>
+  </data>
+  <data name="FieldRequired" xml:space="preserve">
+    <value>міндетті</value>
+  </data>
+  <data name="FieldOptional" xml:space="preserve">
+    <value>міндетті емес</value>
   </data>
   <data name="McpSaved" xml:space="preserve">
     <value>Токен сақталды</value>

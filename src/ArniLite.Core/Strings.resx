@@ -15,6 +15,9 @@
   <data name="Copy" xml:space="preserve">
     <value>Копировать</value>
   </data>
+  <data name="CopyToChat" xml:space="preserve">
+    <value>Копировать в чат</value>
+  </data>
   <data name="Copied" xml:space="preserve">
     <value>Скопировано</value>
   </data>
@@ -109,15 +112,47 @@
     <value>Копировать сообщение</value>
   </data>
   <data name="Automations" xml:space="preserve"><value>Автоматизации</value></data>
-  <data name="AutomationHint" xml:space="preserve"><value>Задача открывает новый чат по расписанию, пока Arni запущен. Если включено продолжение в трее, закрытое окно не останавливает задачи. После полного выхода один пропущенный запуск выполняется при следующем открытии.</value></data>
+  <data name="AutomationHint" xml:space="preserve"><value>Задача открывает новый чат по расписанию, пока Arni запущен. Если включено продолжение в трее, закрытое окно не останавливает задачи. После полного выхода один пропущенный запуск выполняется при следующем открытии. При выключенном или спящем компьютере запуск в назначенное время недоступен.</value></data>
   <data name="AutomationName" xml:space="preserve"><value>Название</value></data>
   <data name="AutomationPrompt" xml:space="preserve"><value>Задание</value></data>
+  <data name="AutomationWhat" xml:space="preserve"><value>Что сделать?</value></data>
+  <data name="AutomationWhen" xml:space="preserve"><value>Когда?</value></data>
+  <data name="AutomationWhere" xml:space="preserve"><value>Куда отправить результат?</value></data>
+  <data name="AutomationNewTask" xml:space="preserve"><value>Новая задача</value></data>
+  <data name="AutomationEditTitle" xml:space="preserve"><value>Изменить «{0}»</value></data>
+  <data name="AutomationEmptyList" xml:space="preserve"><value>Пока нет задач. Создайте первую.</value></data>
+  <data name="AutomationMore" xml:space="preserve"><value>Ещё</value></data>
+  <data name="AutomationMoreOptions" xml:space="preserve"><value>Дополнительно</value></data>
+  <data name="AutomationEnabled" xml:space="preserve"><value>Включена</value></data>
+  <data name="AutomationSchedulePaused" xml:space="preserve"><value>Расписание приостановлено</value></data>
+  <data name="AutomationClockInvalid" xml:space="preserve"><value>Укажите время как ЧЧ:ММ, например 09:00.</value></data>
+  <data name="AutomationSaved" xml:space="preserve"><value>Задача сохранена.</value></data>
+  <data name="AutomationSavedNext" xml:space="preserve"><value>Расписание сохранено. Следующий запуск — {0}.</value></data>
+  <data name="AutomationBackgroundOn" xml:space="preserve"><value>После закрытия окна Arni продолжит работу. Значок появится рядом с часами.</value></data>
+  <data name="AutomationBackgroundOff" xml:space="preserve"><value>После закрытия окна задачи приостановятся.</value></data>
+  <data name="AutomationOpenSettings" xml:space="preserve"><value>Открыть настройку</value></data>
+  <data name="AutomationNoFolder" xml:space="preserve"><value>Без папки</value></data>
+  <data name="AutomationFolderReading" xml:space="preserve"><value>Читать файлы из папки «{0}»</value></data>
+  <data name="AutomationClearFolder" xml:space="preserve"><value>Без папки</value></data>
+  <data name="AutomationDeliveryTelegramSummary" xml:space="preserve"><value>Сводка в Telegram</value></data>
+  <data name="AutomationPlanManual" xml:space="preserve"><value>Вручную: Arni выполнит «{0}» и отправит результат — {1}.</value></data>
+  <data name="AutomationPlanHourly" xml:space="preserve"><value>Каждый час по времени {0} Arni выполнит «{1}» и отправит результат — {2}.</value></data>
+  <data name="AutomationPlanDaily" xml:space="preserve"><value>Каждый день в {0} по времени {1} Arni выполнит «{2}» и отправит результат — {3}.</value></data>
+  <data name="AutomationPlanWeekdays" xml:space="preserve"><value>По будням в {0} по времени {1} Arni выполнит «{2}» и отправит результат — {3}.</value></data>
+  <data name="AutomationPlanWeekly" xml:space="preserve"><value>Каждую неделю в {0} в {1} по времени {2} Arni выполнит «{3}» и отправит результат — {4}.</value></data>
+  <data name="AutomationPlanNeedTime" xml:space="preserve"><value>Укажите время запуска, чтобы увидеть итог расписания.</value></data>
+  <data name="AutomationReplyReady" xml:space="preserve"><value>Ответ готов</value></data>
+  <data name="AutomationOpenResult" xml:space="preserve"><value>Открыть результат</value></data>
+  <data name="AutomationTelegramNotDelivered" xml:space="preserve"><value>Telegram не доставлен</value></data>
+  <data name="AutomationTest" xml:space="preserve"><value>Проверить в Arni</value></data>
+  <data name="AutomationTestTip" xml:space="preserve"><value>Запуск без отправки в Telegram. Результат останется в истории задачи.</value></data>
+  <data name="AutomationTestDone" xml:space="preserve"><value>Проверка в Arni завершена. Результат в истории.</value></data>
+  <data name="AutomationTriggerTest" xml:space="preserve"><value>Проверка</value></data>
   <data name="AutomationChooseFolder" xml:space="preserve"><value>Папка</value></data>
   <data name="AutomationCreate" xml:space="preserve"><value>Создать</value></data>
   <data name="AutomationRun" xml:space="preserve"><value>Запустить</value></data>
   <data name="AutomationDelete" xml:space="preserve"><value>Удалить</value></data>
   <data name="AutomationClose" xml:space="preserve"><value>К чату</value></data>
-  <data name="AutomationRepeat" xml:space="preserve"><value>Повторять по расписанию</value></data>
   <data name="AutomationNeedPrompt" xml:space="preserve"><value>Напишите задание.</value></data>
   <data name="AutomationBusy" xml:space="preserve"><value>Сейчас идёт другой ответ.</value></data>
   <data name="AutomationSignedOut" xml:space="preserve"><value>Сначала войдите.</value></data>
@@ -142,12 +177,28 @@
   <data name="AutomationNeedsAttentionDetail" xml:space="preserve"><value>Фоновый запуск остановлен: для этого действия нужно подтверждение. В автоматизации доступны чтение выбранной папки и поиск.</value></data>
   <data name="AutomationDeliveryArni" xml:space="preserve"><value>Только в Arni</value></data>
   <data name="AutomationDeliveryTelegram" xml:space="preserve"><value>Telegram</value></data>
+  <data name="AutomationDeliveryFolderCopy" xml:space="preserve"><value>Копия в папку</value></data>
+  <data name="AutomationDeliveryFolderSummary" xml:space="preserve"><value>Копия в папку</value></data>
+  <data name="AutomationDeliveryFolderHint" xml:space="preserve"><value>Файл с результатом создаёт само приложение. Агент в фоне писать файлы не умеет.</value></data>
+  <data name="AutomationFolderNeedSave" xml:space="preserve"><value>Выберите папку, куда сохранить копию результата.</value></data>
+  <data name="AutomationFolderSaving" xml:space="preserve"><value>Копия результата будет сохранена в папку «{0}»</value></data>
+  <data name="AutomationNeedFolder" xml:space="preserve"><value>Выберите папку для копии результата.</value></data>
+  <data name="AutomationFolderMissing" xml:space="preserve"><value>Выбранная папка не найдена.</value></data>
+  <data name="AutomationDeliverySaved" xml:space="preserve"><value>Сохранено: {0}</value></data>
+  <data name="AutomationRunSaves" xml:space="preserve"><value>Запуск сохранит копию результата в выбранную папку.</value></data>
   <data name="AutomationDeliveryLocal" xml:space="preserve"><value>Сводка остаётся в Arni.</value></data>
   <data name="AutomationDeliveryTarget" xml:space="preserve"><value>Краткая сводка будет отправляться в личный чат {0}.</value></data>
   <data name="AutomationDeliveryFolder" xml:space="preserve"><value>Сводка может содержать данные из выбранной папки.</value></data>
   <data name="AutomationTelegramOpen" xml:space="preserve"><value>Открыть Telegram</value></data>
   <data name="AutomationTelegramConfirm" xml:space="preserve"><value>Подтвердить привязку</value></data>
-  <data name="AutomationTelegramUnlink" xml:space="preserve"><value>Отвязать</value></data>
+  <data name="AutomationTelegramUnlink" xml:space="preserve"><value>Отвязать Telegram</value></data>
+  <data name="SettingsTelegram" xml:space="preserve"><value>Telegram</value></data>
+  <data name="SettingsTelegramSignIn" xml:space="preserve"><value>Войдите в аккаунт, чтобы управлять привязкой Telegram.</value></data>
+  <data name="SettingsTelegramNone" xml:space="preserve"><value>Личный чат не привязан. Привязку можно сделать в «Автоматизации», когда выберете доставку в Telegram.</value></data>
+  <data name="SettingsTelegramLinked" xml:space="preserve"><value>Привязан личный чат Telegram.</value></data>
+  <data name="SettingsTelegramLinkedNamed" xml:space="preserve"><value>Привязан личный чат {0}.</value></data>
+  <data name="SettingsTelegramUnlinkHint" xml:space="preserve"><value>Отвязка действует на весь аккаунт и на все задачи со сводкой в Telegram.</value></data>
+  <data name="SettingsTelegramUnlinked" xml:space="preserve"><value>Telegram отвязан.</value></data>
   <data name="AutomationTelegramWaiting" xml:space="preserve"><value>Откройте ссылку в личном чате и вернитесь сюда.</value></data>
   <data name="AutomationTelegramMatched" xml:space="preserve"><value>Найден аккаунт {0}. Подтвердите привязку.</value></data>
   <data name="AutomationTelegramNone" xml:space="preserve"><value>Сначала привяжите личный чат Telegram.</value></data>
@@ -352,6 +403,12 @@
   </data>
   <data name="McpAuthorization" xml:space="preserve">
     <value>Authorization</value>
+  </data>
+  <data name="FieldRequired" xml:space="preserve">
+    <value>обязательное</value>
+  </data>
+  <data name="FieldOptional" xml:space="preserve">
+    <value>необязательное</value>
   </data>
   <data name="McpSaved" xml:space="preserve">
     <value>Токен сохранён</value>

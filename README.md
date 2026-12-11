@@ -1,4 +1,4 @@
-# Arni (0.1.10)
+﻿# Arni (0.1.11)
 
 Лёгкое приложение для Windows 7 SP1 и новее. Чаты с моделями Arni, агент в папке проекта и установка отдельно для 32- и 64-битной Windows. Нужен .NET Framework 4.8.
 
@@ -6,11 +6,13 @@
 
 - Чаты по папке проекта и потоковый ответ модели. Папку можно привязать к открытому чату через «Без проекта» или панель «Файлы».
 - Копирование ответа целиком и отдельного блока кода. Кнопка на секунду становится галочкой.
-- Автоматизации: задание, папка и модель запускают новый чат вручную, каждый час, каждый день или в выбранный день недели. Пока окно закрыто, пропущенный срок даёт один догон.
+- Выделение текста в ответе и «Копировать в чат» цитатой.
+- Автоматизации: список задач, отдельная форма, история запусков, «Проверить в Arni», сводка в Telegram или копия результата в папку. Пока окно закрыто, пропущенный срок даёт один догон; при включённом фоне приложение остаётся в трее.
 - Вход через Яндекс или Google в браузере. Сессия хранится только у текущего пользователя Windows.
 - Счёт и лимиты аккаунта справа вверху: баланс, пополнение, расходы, тарифы и выход. Звёздочка у суммы отмечает бонус DeepSeek.
 - Агент читает и ищет файлы проекта, предлагает правки и выполняет команды после подтверждения.
 - Чтение PDF прямо в приложении: текст постранично с номерами страниц, до 100 страниц за вызов. Скан без текстового слоя агент не распознаёт.
+- Чтение открытой веб-страницы по адресу, в том числе в запуске по расписанию.
 - Поиск в интернете. В ответ попадают заголовок, адрес и короткий фрагмент, без открытия страницы.
 - Несколько MCP-серверов: адрес и необязательный ключ. Подключение проверяется при добавлении.
 - Правила проекта из `AGENTS.md` и навыки: встроенные и свои в `.github/skills`.
@@ -28,11 +30,13 @@ Lightweight client for Windows 7 SP1 and newer. Arni chats, a project agent, and
 
 - Project chats with streaming model responses. Link a folder to an open chat from “No project” or the Files panel.
 - Copy a whole answer, or one code block. The button turns into a check for a moment.
-- Automations: a prompt, folder, and model open a new chat manually, hourly, daily, or on a chosen weekday. A missed time while the window is closed produces one catch-up run.
+- Select reply text and “Copy to chat” as a quote.
+- Automations: task list, separate form, run history, “Check in Arni”, Telegram summary or a result file copy in a folder. A missed time while the window is closed produces one catch-up run; with background mode on, the app stays in the tray.
 - Sign-in with Yandex or Google in the browser. The session stays with the current Windows user.
 - Account balance and limits at the top right, with top-up, expenses, prices, and sign-out. An asterisk marks a balance that includes a DeepSeek bonus.
 - The agent reads and searches project files, proposes edits, and runs commands after confirmation.
 - PDF reading inside the app: text page by page with page numbers, up to 100 pages per call. Scans without a text layer are not recognized.
+- Reading a public web page by URL, including in scheduled runs.
 - Web search. A result is a title, address, and short snippet. The page itself is not opened.
 - Several MCP servers: an address and an optional key. The connection is checked when a server is added.
 - Project rules from `AGENTS.md`, plus built-in skills and project skills in `.github/skills`.
@@ -67,3 +71,4 @@ Attach both versioned installers (`ArniSetup-<version>-x64.exe` and
 Release download links workflow adds the permanent filenames after a stable
 release is published. The links work once the workflow completes. To retry,
 rerun the workflow or dispatch it with the release tag under Actions.
+

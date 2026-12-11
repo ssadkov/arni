@@ -25,6 +25,7 @@ namespace ArniLite
         private readonly DispatcherTimer _timer;
         private CancellationTokenSource _run = new CancellationTokenSource();
         private bool _open;
+        private bool _editorOpen;
         private bool _running;
         private bool _catchUpDone;
         private string _name = string.Empty;
@@ -32,7 +33,10 @@ namespace ArniLite
         private string _folder = string.Empty;
         private string _hour = "9";
         private string _minute = "0";
+        private string _clockText = "09:00";
+        private string _clockError = string.Empty;
         private string _status = string.Empty;
+        private string _telegramSettingsStatus = string.Empty;
         private AutomationChoice _interval;
         private AutomationChoice _delivery;
         private AutomationChoice _day;
@@ -68,10 +72,12 @@ namespace ArniLite
             Deliveries = new ObservableCollection<AutomationChoice>();
             Days = new ObservableCollection<AutomationChoice>();
             Rows = new ObservableCollection<AutomationRow>();
-            History = new ObservableCollection<string>();
+            History = new ObservableCollection<AutomationHistoryRow>();
             CreateCommand = new RelayCommand(Create);
+            NewCommand = new RelayCommand(NewTask);
             PickFolderCommand = new RelayCommand(PickFolder);
-            CloseCommand = new RelayCommand(() => IsOpen = false);
+            ClearFolderCommand = new RelayCommand(() => Folder = string.Empty);
+            CloseCommand = new RelayCommand(() => { IsEditorOpen = false; IsOpen = false; });
             OpenCommand = new RelayCommand(Open);
             CancelEditCommand = new RelayCommand(CancelEdit);
             CloseHistoryCommand = new RelayCommand(CloseHistory);
@@ -82,7 +88,20 @@ namespace ArniLite
             RefreshLabels();
             Reload();
             _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(60) };
-            _timer.Tick += (_, _) => { Notify(nameof(ScheduleCaption)); _ = TickAsync(); };
+            _timer.Tick += (_, _) =>
+            {
+                try
+                {
+                    Notify(nameof(ScheduleCaption));
+                    Notify(nameof(PlanSummary));
+                    foreach (var row in Rows) row.Refresh();
+                    _ = TickAsync();
+                }
+                catch (Exception ex)
+                {
+                    DiagnosticLog.Current.Write("automation_timer_failed", exception: ex);
+                }
+            };
             _timer.Start();
             if (!_scoped && _signedIn())
             {
@@ -130,13 +149,10 @@ namespace ArniLite
             _bindingName = string.Empty;
             _linkId = string.Empty;
             _bindingId = string.Empty;
-            Notify(nameof(ShowTelegramLink));
-            Notify(nameof(ShowTelegramConfirm));
-            Notify(nameof(ShowTelegramUnlink));
-            Notify(nameof(DeliveryCaption));
-            Notify(nameof(TelegramCaption));
+            TelegramSettingsStatus = string.Empty;
+            NotifyTelegramBinding();
             Reload();
-            if (ShowTelegram && _accountId.Length > 0)
+            if (_accountId.Length > 0 && _signedIn())
             {
                 _ = LoadBindingAsync();
             }
@@ -150,9 +166,11 @@ namespace ArniLite
         public ObservableCollection<AutomationChoice> Deliveries { get; }
         public ObservableCollection<AutomationChoice> Days { get; }
         public ObservableCollection<AutomationRow> Rows { get; }
-        public ObservableCollection<string> History { get; }
+        public ObservableCollection<AutomationHistoryRow> History { get; }
         public ICommand CreateCommand { get; }
+        public ICommand NewCommand { get; }
         public ICommand PickFolderCommand { get; }
+        public ICommand ClearFolderCommand { get; }
         public ICommand CloseCommand { get; }
         public ICommand OpenCommand { get; }
         public ICommand CancelEditCommand { get; }
@@ -160,8 +178,52 @@ namespace ArniLite
         public ICommand LinkCommand { get; }
         public ICommand ConfirmCommand { get; }
         public ICommand UnlinkCommand { get; }
+        public bool CanUnlinkTelegram => _signedIn() && _bindingStatus == "active";
+        public string TelegramSettingsCaption
+        {
+            get
+            {
+                if (!_signedIn())
+                {
+                    return StringCatalog.Get("SettingsTelegramSignIn");
+                }
+
+                if (_bindingStatus == "active")
+                {
+                    return _bindingName.Length == 0
+                        ? StringCatalog.Get("SettingsTelegramLinked")
+                        : StringCatalog.Get("SettingsTelegramLinkedNamed", _bindingName);
+                }
+
+                return StringCatalog.Get("SettingsTelegramNone");
+            }
+        }
+
+        public string TelegramSettingsStatus
+        {
+            get => _telegramSettingsStatus;
+            private set { _telegramSettingsStatus = value ?? string.Empty; Notify(nameof(TelegramSettingsStatus)); }
+        }
+
         public bool IsEditing => _editingId.Length > 0;
+        public bool IsEditorOpen
+        {
+            get => _editorOpen;
+            private set
+            {
+                _editorOpen = value;
+                Notify(nameof(IsEditorOpen));
+                Notify(nameof(IsListOpen));
+                Notify(nameof(EditorTitle));
+                Notify(nameof(SubmitLabel));
+            }
+        }
+        public bool IsListOpen => _open && !_editorOpen;
+        public bool HasRows => Rows.Count > 0;
         public string SubmitLabel => StringCatalog.Get(IsEditing ? "AutomationSave" : "AutomationCreate");
+        public string EditorTitle => IsEditing
+            ? StringCatalog.Get("AutomationEditTitle", string.IsNullOrWhiteSpace(Name) ? StringCatalog.Get("Automations") : Name.Trim())
+            : StringCatalog.Get("AutomationNewTask");
         public bool HistoryOpen => _historyId.Length > 0;
         public bool HistoryEmpty => HistoryOpen && History.Count == 0;
         public string HistoryTitle
@@ -183,25 +245,32 @@ namespace ArniLite
         public bool IsOpen
         {
             get => _open;
-            set { _open = value; Notify(nameof(IsOpen)); }
+            set
+            {
+                _open = value;
+                if (!_open) _editorOpen = false;
+                Notify(nameof(IsOpen));
+                Notify(nameof(IsEditorOpen));
+                Notify(nameof(IsListOpen));
+            }
         }
 
         public string Name
         {
             get => _name;
-            set { _name = value ?? string.Empty; Notify(nameof(Name)); }
+            set { _name = value ?? string.Empty; Notify(nameof(Name)); Notify(nameof(EditorTitle)); Notify(nameof(PlanSummary)); }
         }
 
         public string Prompt
         {
             get => _prompt;
-            set { _prompt = value ?? string.Empty; Notify(nameof(Prompt)); }
+            set { _prompt = value ?? string.Empty; Notify(nameof(Prompt)); Notify(nameof(PlanSummary)); }
         }
 
         public string Folder
         {
             get => _folder;
-            set { _folder = value ?? string.Empty; Notify(nameof(Folder)); Notify(nameof(DeliveryCaption)); }
+            set { _folder = value ?? string.Empty; Notify(nameof(Folder)); Notify(nameof(FolderCaption)); Notify(nameof(DeliveryCaption)); Notify(nameof(PlanSummary)); }
         }
 
         public string Hour
@@ -216,10 +285,43 @@ namespace ArniLite
             set { _minute = value ?? string.Empty; Notify(nameof(Minute)); Notify(nameof(ScheduleCaption)); }
         }
 
+        public string ClockText
+        {
+            get => _clockText;
+            set
+            {
+                _clockText = value ?? string.Empty;
+                _clockError = string.Empty;
+                Notify(nameof(ClockText));
+                Notify(nameof(ClockError));
+                Notify(nameof(ScheduleCaption));
+                Notify(nameof(PlanSummary));
+            }
+        }
+
+        public string ClockError => _clockError;
+
         public string Status
         {
             get => _status;
             private set { _status = value ?? string.Empty; Notify(nameof(Status)); }
+        }
+
+        public string FolderCaption
+        {
+            get
+            {
+                if (ShowFolderDelivery)
+                {
+                    return string.IsNullOrWhiteSpace(Folder)
+                        ? StringCatalog.Get("AutomationFolderNeedSave")
+                        : StringCatalog.Get("AutomationFolderSaving", System.IO.Path.GetFileName(Folder.TrimEnd('\\', '/')));
+                }
+
+                return string.IsNullOrWhiteSpace(Folder)
+                    ? StringCatalog.Get("AutomationNoFolder")
+                    : StringCatalog.Get("AutomationFolderReading", System.IO.Path.GetFileName(Folder.TrimEnd('\\', '/')));
+            }
         }
 
         public AutomationChoice SelectedDelivery
@@ -232,9 +334,11 @@ namespace ArniLite
                 Notify(nameof(ShowTelegram));
                 Notify(nameof(ShowTelegramLink));
                 Notify(nameof(ShowTelegramConfirm));
-                Notify(nameof(ShowTelegramUnlink));
+                Notify(nameof(ShowFolderDelivery));
                 Notify(nameof(DeliveryCaption));
                 Notify(nameof(TelegramCaption));
+                Notify(nameof(FolderCaption));
+                Notify(nameof(PlanSummary));
                 if (value != null && value.Id == "telegram")
                 {
                     _ = LoadBindingAsync();
@@ -246,14 +350,25 @@ namespace ArniLite
         {
             get
             {
+                if (ShowFolderDelivery)
+                {
+                    return StringCatalog.Get("AutomationDeliveryFolderHint");
+                }
+
                 if (!ShowTelegram)
                 {
                     return StringCatalog.Get("AutomationDeliveryLocal");
                 }
 
-                var target = _bindingStatus == "active" && _bindingName.Length > 0
-                    ? StringCatalog.Get("AutomationDeliveryTarget", _bindingName)
-                    : StringCatalog.Get("AutomationTelegramNone");
+                // Binding prompts belong in TelegramCaption; avoid repeating them here.
+                if (_bindingStatus != "active" || _bindingName.Length == 0)
+                {
+                    return string.IsNullOrWhiteSpace(Folder)
+                        ? string.Empty
+                        : StringCatalog.Get("AutomationDeliveryFolder");
+                }
+
+                var target = StringCatalog.Get("AutomationDeliveryTarget", _bindingName);
                 return string.IsNullOrWhiteSpace(Folder) ? target : target + " " + StringCatalog.Get("AutomationDeliveryFolder");
             }
         }
@@ -284,38 +399,46 @@ namespace ArniLite
         public AutomationChoice SelectedInterval
         {
             get => _interval;
-            set { _interval = value; Notify(nameof(SelectedInterval)); Notify(nameof(ShowClock)); Notify(nameof(ShowDay)); Notify(nameof(ScheduleCaption)); }
+            set
+            {
+                _interval = value;
+                Notify(nameof(SelectedInterval));
+                Notify(nameof(ShowClock));
+                Notify(nameof(ShowDay));
+                Notify(nameof(ScheduleCaption));
+                Notify(nameof(PlanSummary));
+            }
         }
 
         public AutomationChoice SelectedDay
         {
             get => _day;
-            set { _day = value; Notify(nameof(SelectedDay)); Notify(nameof(ScheduleCaption)); }
+            set { _day = value; Notify(nameof(SelectedDay)); Notify(nameof(ScheduleCaption)); Notify(nameof(PlanSummary)); }
         }
 
         public CatalogModel SelectedModel
         {
             get => _model;
-            set { _model = value; Notify(nameof(SelectedModel)); }
+            set { _model = value; Notify(nameof(SelectedModel)); Notify(nameof(PlanSummary)); }
         }
 
         public bool ShowClock => SelectedInterval != null && SelectedInterval.Id != "manual" && SelectedInterval.Id != "hourly";
         public bool ShowDay => SelectedInterval != null && SelectedInterval.Id == "weekly";
         public bool ShowTelegram => SelectedDelivery != null && SelectedDelivery.Id == "telegram";
+        public bool ShowFolderDelivery => SelectedDelivery != null && SelectedDelivery.Id == "folder";
         public bool ShowTelegramLink => ShowTelegram && (_bindingStatus == "none" || _bindingStatus == "waiting");
         public bool ShowTelegramConfirm => ShowTelegram && _bindingStatus == "matched";
-        public bool ShowTelegramUnlink => ShowTelegram && _bindingStatus == "active";
         public string ScheduleCaption
         {
             get
             {
-                if (!ShowClock)
+                if (!ShowClock || !TryReadClock(out var hour, out var minute, out _))
                 {
                     return string.Empty;
                 }
 
                 var zoneId = _editingZone.Length > 0 ? _editingZone : TimeZoneInfo.Local.Id;
-                var next = AutomationSchedule.NextRun(SelectedInterval.Id, ParseClock(Hour, 0, 23, 9), ParseClock(Minute, 0, 59, 0), SelectedDay == null ? 1 : SelectedDay.Day, DateTime.Now, zoneId);
+                var next = AutomationSchedule.NextRun(SelectedInterval.Id, hour, minute, SelectedDay == null ? 1 : SelectedDay.Day, DateTime.Now, zoneId);
                 var when = next.HasValue ? AutomationSchedule.FormatWall(AutomationSchedule.FormatUtc(next.Value), zoneId, StringCatalog.Culture) : string.Empty;
                 return when.Length == 0
                     ? AutomationSchedule.ZoneLabel(zoneId)
@@ -323,33 +446,59 @@ namespace ArniLite
             }
         }
 
-        public void Open()
+        public string PlanSummary
         {
-            IsOpen = true;
+            get
+            {
+                var prompt = Trim(string.IsNullOrWhiteSpace(Name) ? Prompt : Name, 80);
+                if (prompt.Length == 0)
+                {
+                    prompt = StringCatalog.Get("AutomationPrompt");
+                }
+
+                var zoneId = _editingZone.Length > 0 ? _editingZone : TimeZoneInfo.Local.Id;
+                var zone = AutomationSchedule.ZoneLabel(zoneId);
+                var delivery = ShowTelegram
+                    ? StringCatalog.Get("AutomationDeliveryTelegram")
+                    : ShowFolderDelivery
+                        ? StringCatalog.Get("AutomationDeliveryFolderCopy")
+                        : StringCatalog.Get("AutomationDeliveryArni");
+                if (SelectedInterval == null || SelectedInterval.Id == "manual")
+                {
+                    return StringCatalog.Get("AutomationPlanManual", prompt, delivery);
+                }
+
+                if (SelectedInterval.Id == "hourly")
+                {
+                    return StringCatalog.Get("AutomationPlanHourly", zone, prompt, delivery);
+                }
+
+                if (!TryReadClock(out var hour, out var minute, out _))
+                {
+                    return StringCatalog.Get("AutomationPlanNeedTime");
+                }
+
+                var clock = hour.ToString("00", CultureInfo.InvariantCulture) + ":" + minute.ToString("00", CultureInfo.InvariantCulture);
+                if (SelectedInterval.Id == "weekly")
+                {
+                    var day = SelectedDay == null ? StringCatalog.Get("AutomationDay1") : SelectedDay.Label;
+                    return StringCatalog.Get("AutomationPlanWeekly", day, clock, zone, prompt, delivery);
+                }
+
+                if (SelectedInterval.Id == "weekdays")
+                {
+                    return StringCatalog.Get("AutomationPlanWeekdays", clock, zone, prompt, delivery);
+                }
+
+                return StringCatalog.Get("AutomationPlanDaily", clock, zone, prompt, delivery);
+            }
         }
 
-        public void FillFromChat(string prompt, string folder, string modelId)
+        public void Open()
         {
-            var text = (prompt ?? string.Empty).Trim();
-            Prompt = text;
-            Name = Trim(text, 48);
-            Folder = folder ?? string.Empty;
+            IsEditorOpen = false;
+            CloseHistory();
             Status = string.Empty;
-            CatalogModel match = null;
-            if (!string.IsNullOrWhiteSpace(modelId))
-            {
-                foreach (var model in _chat.Models)
-                {
-                    if (string.Equals(model.Id, modelId, StringComparison.Ordinal))
-                    {
-                        match = model;
-                        break;
-                    }
-                }
-            }
-
-            if (match == null) match = _chat.SelectedCatalog;
-            if (match != null) SelectedModel = match;
             IsOpen = true;
         }
 
@@ -379,6 +528,7 @@ namespace ArniLite
             Deliveries.Clear();
             Deliveries.Add(new AutomationChoice("arni", StringCatalog.Get("AutomationDeliveryArni")));
             Deliveries.Add(new AutomationChoice("telegram", StringCatalog.Get("AutomationDeliveryTelegram")));
+            Deliveries.Add(new AutomationChoice("folder", StringCatalog.Get("AutomationDeliveryFolderCopy")));
             SelectedDelivery = Find(Deliveries, delivery) ?? Deliveries[0];
             Notify(nameof(ScheduleCaption));
             Days.Clear();
@@ -389,6 +539,11 @@ namespace ArniLite
 
             SelectedDay = Days[Math.Max(0, Math.Min(6, day))];
             Notify(nameof(SubmitLabel));
+            Notify(nameof(EditorTitle));
+            Notify(nameof(FolderCaption));
+            Notify(nameof(PlanSummary));
+            Notify(nameof(ClockError));
+            Notify(nameof(TelegramSettingsCaption));
             if (HistoryOpen)
             {
                 FillHistory(FindItem(_historyId));
@@ -407,6 +562,15 @@ namespace ArniLite
             {
                 Rows.Add(new AutomationRow(this, item));
             }
+
+            Notify(nameof(HasRows));
+        }
+
+        private void NewTask()
+        {
+            ClearEditor();
+            Status = string.Empty;
+            IsEditorOpen = true;
         }
 
         private void Create()
@@ -432,9 +596,41 @@ namespace ArniLite
                 return;
             }
 
+            if (delivery == "folder" && string.IsNullOrWhiteSpace(Folder))
+            {
+                Status = StringCatalog.Get("AutomationNeedFolder");
+                return;
+            }
+
+            if (delivery == "folder" && !System.IO.Directory.Exists(Folder.Trim()))
+            {
+                Status = StringCatalog.Get("AutomationFolderMissing");
+                return;
+            }
+
             var interval = SelectedInterval?.Id ?? "manual";
-            var hour = ParseClock(Hour, 0, 23, 9);
-            var minute = ParseClock(Minute, 0, 59, 0);
+            var hour = 9;
+            var minute = 0;
+            if (interval != "manual" && interval != "hourly")
+            {
+                if (!TryReadClock(out hour, out minute, out var clockError))
+                {
+                    _clockError = clockError;
+                    Notify(nameof(ClockError));
+                    Status = clockError;
+                    return;
+                }
+            }
+
+            _clockError = string.Empty;
+            Notify(nameof(ClockError));
+            _hour = hour.ToString(CultureInfo.InvariantCulture);
+            _minute = minute.ToString(CultureInfo.InvariantCulture);
+            _clockText = hour.ToString("00", CultureInfo.InvariantCulture) + ":" + minute.ToString("00", CultureInfo.InvariantCulture);
+            Notify(nameof(Hour));
+            Notify(nameof(Minute));
+            Notify(nameof(ClockText));
+
             var day = SelectedDay?.Day ?? 1;
             var modelId = SelectedModel?.Id ?? _chat.SelectedModel ?? string.Empty;
             var existing = FindItem(_editingId);
@@ -465,7 +661,8 @@ namespace ArniLite
             _catalog.Items.Add(item);
             _catalog.Save();
             Rows.Add(new AutomationRow(this, item));
-            ClearEditor();
+            Notify(nameof(HasRows));
+            FinishSave(item);
         }
 
         private void PickFolder()
@@ -528,7 +725,7 @@ namespace ArniLite
 
             _running = true;
             var catalog = _catalog;
-            if (trigger != "manual")
+            if (trigger != "manual" && trigger != "test")
             {
                 var next = AutomationSchedule.NextRun(item.Interval, item.Hour, item.Minute, item.Day, DateTime.Now, item.TimeZoneId);
                 item.NextRunAt = next.HasValue ? AutomationSchedule.FormatUtc(next.Value) : string.Empty;
@@ -550,7 +747,7 @@ namespace ArniLite
 
             catalog.Save();
             RefreshRow(item);
-            IsOpen = false;
+            if (_historyId == item.Id) FillHistory(item);
             var previous = _run;
             _run = new CancellationTokenSource(TimeSpan.FromMinutes(RunTimeoutMinutes));
             previous.Dispose();
@@ -565,6 +762,7 @@ namespace ArniLite
             }
 
             run.CompletedAt = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture);
+            run.ChatId = _chat.AutomationChatId ?? string.Empty;
             if (error == "attention")
             {
                 run.Status = "attention";
@@ -592,9 +790,13 @@ namespace ArniLite
                 return;
             }
 
-            if (string.IsNullOrEmpty(error) && item.Delivery == "telegram")
+            if (string.IsNullOrEmpty(error) && item.Delivery == "telegram" && trigger != "test")
             {
                 await SendDeliveryAsync(catalog, item, run);
+            }
+            else if (string.IsNullOrEmpty(error) && item.Delivery == "folder" && trigger != "test")
+            {
+                SaveFolderDelivery(catalog, item, run);
             }
             else if (string.IsNullOrEmpty(error))
             {
@@ -604,7 +806,18 @@ namespace ArniLite
 
             RefreshRow(item);
             if (_historyId == item.Id) FillHistory(item);
-            Status = string.IsNullOrEmpty(error) ? StringCatalog.Get("AutomationDone") : run.Error;
+            if (!string.IsNullOrEmpty(error))
+            {
+                Status = run.Error;
+            }
+            else if (trigger == "test")
+            {
+                Status = StringCatalog.Get("AutomationTestDone");
+            }
+            else
+            {
+                Status = StringCatalog.Get("AutomationDone");
+            }
         }
 
         internal void Delete(StoredAutomation item)
@@ -671,11 +884,19 @@ namespace ArniLite
 
             if (match != null) SelectedModel = match;
             SelectedDelivery = Find(Deliveries, string.IsNullOrEmpty(item.Delivery) ? "arni" : item.Delivery) ?? (Deliveries.Count == 0 ? null : Deliveries[0]);
+            _clockText = item.Hour.ToString("00", CultureInfo.InvariantCulture) + ":" + item.Minute.ToString("00", CultureInfo.InvariantCulture);
+            _clockError = string.Empty;
             Status = string.Empty;
             IsOpen = true;
+            IsEditorOpen = true;
+            Notify(nameof(ClockText));
+            Notify(nameof(ClockError));
             Notify(nameof(IsEditing));
             Notify(nameof(SubmitLabel));
+            Notify(nameof(EditorTitle));
             Notify(nameof(ScheduleCaption));
+            Notify(nameof(PlanSummary));
+            Notify(nameof(FolderCaption));
         }
 
         internal void ShowHistory(StoredAutomation item)
@@ -715,8 +936,9 @@ namespace ArniLite
                 existing.Paused = false;
                 existing.NextRunAt = string.Empty;
             }
-            else if (!existing.Paused && existing.Enabled)
+            else if (!existing.Paused)
             {
+                existing.Enabled = true;
                 var next = AutomationSchedule.NextRun(interval, hour, minute, day, DateTime.Now, existing.TimeZoneId);
                 existing.NextRunAt = next.HasValue ? AutomationSchedule.FormatUtc(next.Value) : string.Empty;
             }
@@ -724,24 +946,46 @@ namespace ArniLite
             _catalog.Save();
             RefreshRow(existing);
             if (_historyId == existing.Id) FillHistory(existing);
-            ClearEditor();
+            FinishSave(existing);
         }
 
-        private void ClearEditor()
+        private void FinishSave(StoredAutomation item)
+        {
+            var savedName = item?.Name ?? string.Empty;
+            ClearEditor(keepStatus: true);
+            IsEditorOpen = false;
+            if (item != null && item.Interval != "manual" && !string.IsNullOrEmpty(item.NextRunAt) && !item.Paused && item.Enabled)
+            {
+                var when = AutomationSchedule.FormatWall(item.NextRunAt, item.TimeZoneId, StringCatalog.Culture);
+                Status = StringCatalog.Get("AutomationSavedNext", when);
+            }
+            else if (savedName.Length > 0)
+            {
+                Status = StringCatalog.Get("AutomationSaved");
+            }
+        }
+
+        private void ClearEditor(bool keepStatus = false)
         {
             _editingId = string.Empty;
             _editingZone = string.Empty;
             Prompt = string.Empty;
             Name = string.Empty;
-            Status = string.Empty;
+            if (!keepStatus) Status = string.Empty;
+            _clockError = string.Empty;
+            Notify(nameof(ClockError));
             Notify(nameof(IsEditing));
             Notify(nameof(SubmitLabel));
+            Notify(nameof(EditorTitle));
             Notify(nameof(ScheduleCaption));
+            Notify(nameof(PlanSummary));
+            Notify(nameof(FolderCaption));
         }
 
         private void CancelEdit()
         {
             ClearEditor();
+            IsEditorOpen = false;
         }
 
         private void CloseHistory()
@@ -782,38 +1026,83 @@ namespace ArniLite
 
             foreach (var run in item.Runs)
             {
-                History.Add(HistoryLine(item, run));
+                History.Add(new AutomationHistoryRow(this, item, run));
             }
 
             Notify(nameof(HistoryEmpty));
             Notify(nameof(HistoryTitle));
         }
 
-        private string HistoryLine(StoredAutomation item, StoredAutomationRun run)
+        internal void OpenRunResult(StoredAutomationRun run)
+        {
+            if (run == null || string.IsNullOrWhiteSpace(run.ChatId))
+            {
+                return;
+            }
+
+            IsOpen = false;
+            _chat.OpenAutomationResult(run.ChatId);
+        }
+
+        internal static string ReplyLabel(StoredAutomationRun run)
+        {
+            if (run == null)
+            {
+                return string.Empty;
+            }
+
+            if (run.Status == "completed")
+            {
+                return StringCatalog.Get("AutomationReplyReady");
+            }
+
+            if (run.Status == "running")
+            {
+                return StringCatalog.Get("AutomationRunning");
+            }
+
+            if (run.Status == "attention")
+            {
+                return StringCatalog.Get("AutomationNeedsAttention");
+            }
+
+            return string.IsNullOrEmpty(run.Error) ? StringCatalog.Get("AutomationFailed") : run.Error;
+        }
+
+        internal string HistoryHeadline(StoredAutomation item, StoredAutomationRun run)
         {
             var time = AutomationSchedule.FormatWall(run.StartedAt, item.TimeZoneId, StringCatalog.Culture);
             var trigger = run.Trigger == "schedule"
                 ? StringCatalog.Get("AutomationTriggerSchedule")
                 : run.Trigger == "catch_up"
                     ? StringCatalog.Get("AutomationTriggerCatchUp")
-                    : StringCatalog.Get("AutomationTriggerManual");
+                    : run.Trigger == "test"
+                        ? StringCatalog.Get("AutomationTriggerTest")
+                        : StringCatalog.Get("AutomationTriggerManual");
             var model = ModelName(run.ModelId);
-            var status = run.Status == "completed"
-                ? StringCatalog.Get("AutomationDone")
-                : run.Status == "running"
-                    ? StringCatalog.Get("AutomationRunning")
-                    : run.Status == "attention"
-                        ? StringCatalog.Get("AutomationNeedsAttention")
-                        : string.IsNullOrEmpty(run.Error) ? StringCatalog.Get("AutomationFailed") : run.Error;
-            var delivery = DeliveryLabel(run);
-            var line = model.Length == 0 ? time + " · " + trigger + " · " + status : time + " · " + trigger + " · " + model + " · " + status;
-            return delivery.Length == 0 ? line : line + " · " + delivery;
+            return model.Length == 0 ? time + " · " + trigger : time + " · " + trigger + " · " + model;
+        }
+
+        internal static string HistoryResultLine(StoredAutomationRun run)
+        {
+            var reply = ReplyLabel(run);
+            var delivery = run.DeliveryStatus == "failed"
+                ? StringCatalog.Get("AutomationTelegramNotDelivered")
+                : DeliveryLabel(run);
+            return delivery.Length == 0 ? reply : reply + " · " + delivery;
         }
 
         private async System.Threading.Tasks.Task TickAsync()
         {
-            await RetryDeliveriesAsync();
-            await DispatchAsync(false);
+            try
+            {
+                await RetryDeliveriesAsync();
+                await DispatchAsync(false);
+            }
+            catch (Exception ex)
+            {
+                DiagnosticLog.Current.Write("automation_tick_failed", exception: ex);
+            }
         }
 
         private async System.Threading.Tasks.Task RetryDeliveriesAsync()
@@ -911,10 +1200,57 @@ namespace ArniLite
             }
         }
 
+        private void SaveFolderDelivery(AutomationCatalog catalog, StoredAutomation item, StoredAutomationRun run)
+        {
+            try
+            {
+                if (string.IsNullOrEmpty(run.DeliveryText))
+                {
+                    var when = AutomationSchedule.FormatWall(string.IsNullOrEmpty(run.CompletedAt) ? run.StartedAt : run.CompletedAt, item.TimeZoneId, StringCatalog.Culture);
+                    run.DeliveryText = AutomationDeliveryText.Summary(item.Name, when, _chat.AutomationReply);
+                }
+
+                var stamp = DateTime.Now;
+                if (!string.IsNullOrEmpty(run.CompletedAt)
+                    && DateTime.TryParse(run.CompletedAt, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var completed))
+                {
+                    stamp = completed.ToLocalTime();
+                }
+
+                run.DeliveryPath = AutomationResultFile.Write(item.Folder, item.Name, run.DeliveryText, stamp);
+                run.DeliveryStatus = "sent";
+                run.DeliveryError = string.Empty;
+                run.DeliveryRetryAt = string.Empty;
+            }
+            catch (Exception ex)
+            {
+                run.DeliveryStatus = "failed";
+                run.DeliveryError = ex.Message;
+                run.DeliveryPath = string.Empty;
+                run.DeliveryRetryAt = string.Empty;
+            }
+
+            catalog.Save();
+            if (ReferenceEquals(catalog, _catalog))
+            {
+                RefreshRow(item);
+                if (_historyId == item.Id)
+                {
+                    FillHistory(item);
+                }
+            }
+        }
+
+        public System.Threading.Tasks.Task RefreshTelegramBindingAsync()
+        {
+            return LoadBindingAsync();
+        }
+
         private async System.Threading.Tasks.Task LoadBindingAsync()
         {
             if (_telegram == null || !_signedIn())
             {
+                NotifyTelegramBinding();
                 return;
             }
 
@@ -924,7 +1260,9 @@ namespace ArniLite
             }
             catch (Exception ex)
             {
+                TelegramSettingsStatus = ex.Message;
                 Status = ex.Message;
+                NotifyTelegramBinding();
             }
         }
 
@@ -1003,7 +1341,7 @@ namespace ArniLite
 
         private async System.Threading.Tasks.Task UnlinkAsync()
         {
-            if (_telegram == null)
+            if (_telegram == null || !CanUnlinkTelegram)
             {
                 return;
             }
@@ -1011,18 +1349,17 @@ namespace ArniLite
             try
             {
                 await _telegram.UnlinkAsync(CancellationToken.None);
+                _bindWatch++;
                 _bindingStatus = "none";
                 _bindingName = string.Empty;
                 _bindingId = string.Empty;
                 _linkId = string.Empty;
-                Notify(nameof(ShowTelegramLink));
-                Notify(nameof(ShowTelegramConfirm));
-                Notify(nameof(ShowTelegramUnlink));
-                Notify(nameof(DeliveryCaption));
-                Notify(nameof(TelegramCaption));
+                TelegramSettingsStatus = StringCatalog.Get("SettingsTelegramUnlinked");
+                NotifyTelegramBinding();
             }
             catch (Exception ex)
             {
+                TelegramSettingsStatus = ex.Message;
                 Status = ex.Message;
             }
         }
@@ -1041,11 +1378,17 @@ namespace ArniLite
                 _bindingId = state.BindingId;
             }
 
+            NotifyTelegramBinding();
+        }
+
+        private void NotifyTelegramBinding()
+        {
             Notify(nameof(ShowTelegramLink));
             Notify(nameof(ShowTelegramConfirm));
-            Notify(nameof(ShowTelegramUnlink));
             Notify(nameof(DeliveryCaption));
             Notify(nameof(TelegramCaption));
+            Notify(nameof(CanUnlinkTelegram));
+            Notify(nameof(TelegramSettingsCaption));
         }
 
         internal static string DeliveryLabel(StoredAutomationRun run)
@@ -1057,6 +1400,11 @@ namespace ArniLite
 
             if (run.DeliveryStatus == "sent")
             {
+                if (!string.IsNullOrEmpty(run.DeliveryPath))
+                {
+                    return StringCatalog.Get("AutomationDeliverySaved", System.IO.Path.GetFileName(run.DeliveryPath));
+                }
+
                 return StringCatalog.Get("AutomationDeliverySent");
             }
 
@@ -1122,9 +1470,24 @@ namespace ArniLite
             return null;
         }
 
-        private static int ParseClock(string text, int min, int max, int fallback)
+        private bool TryReadClock(out int hour, out int minute, out string error)
         {
-            return int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var value) && value >= min && value <= max ? value : fallback;
+            hour = 0;
+            minute = 0;
+            error = string.Empty;
+            var text = (_clockText ?? string.Empty).Trim();
+            var parts = text.Split(':');
+            if (parts.Length != 2
+                || !int.TryParse(parts[0].Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out hour)
+                || !int.TryParse(parts[1].Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out minute)
+                || hour < 0 || hour > 23
+                || minute < 0 || minute > 59)
+            {
+                error = StringCatalog.Get("AutomationClockInvalid");
+                return false;
+            }
+
+            return true;
         }
 
         private static string Trim(string text, int length)
@@ -1157,6 +1520,7 @@ namespace ArniLite
             _owner = owner;
             _item = item;
             RunCommand = new RelayCommand(async () => await _owner.RunAsync(_item, "manual"));
+            TestCommand = new RelayCommand(async () => await _owner.RunAsync(_item, "test"));
             DeleteCommand = new RelayCommand(() => _owner.Delete(_item));
             PauseCommand = new RelayCommand(() => _owner.Pause(_item));
             EditCommand = new RelayCommand(() => _owner.Edit(_item));
@@ -1166,10 +1530,18 @@ namespace ArniLite
         public string Id => _item.Id;
         public string Title => _item.Name;
         public string Detail => Describe();
+        public string NextDetail => NextLine();
+        public string LastDetail => LastLine();
         public bool CanPause => _item.Interval != "manual";
         public string PauseLabel => StringCatalog.Get(_item.Paused || !_item.Enabled ? "AutomationResume" : "AutomationPause");
-        public string RunToolTip => _item.Delivery == "telegram" ? StringCatalog.Get("AutomationRunSends") : string.Empty;
+        public string RunToolTip => _item.Delivery == "telegram"
+            ? StringCatalog.Get("AutomationRunSends")
+            : _item.Delivery == "folder"
+                ? StringCatalog.Get("AutomationRunSaves")
+                : string.Empty;
+        public string TestToolTip => StringCatalog.Get("AutomationTestTip");
         public ICommand RunCommand { get; }
+        public ICommand TestCommand { get; }
         public ICommand DeleteCommand { get; }
         public ICommand PauseCommand { get; }
         public ICommand EditCommand { get; }
@@ -1179,8 +1551,11 @@ namespace ArniLite
         {
             Notify(nameof(Title));
             Notify(nameof(Detail));
+            Notify(nameof(NextDetail));
+            Notify(nameof(LastDetail));
             Notify(nameof(CanPause));
             Notify(nameof(PauseLabel));
+            Notify(nameof(RunToolTip));
         }
 
         private string Describe()
@@ -1194,36 +1569,66 @@ namespace ArniLite
                 "weekly" => StringCatalog.Get("AutomationDay" + Math.Max(0, Math.Min(6, _item.Day))) + " " + clock,
                 _ => StringCatalog.Get("AutomationManual"),
             };
-            var paused = _item.Interval != "manual" && (_item.Paused || !_item.Enabled) ? " · " + StringCatalog.Get("AutomationPaused") : string.Empty;
-            var zone = string.IsNullOrEmpty(_item.TimeZoneId) || _item.Interval == "manual" ? string.Empty : " · " + AutomationSchedule.ZoneLabel(_item.TimeZoneId);
-            var last = _item.Runs.Count == 0 ? string.Empty : " · " + StatusText(_item.Runs[0]);
-            var delivery = _item.Runs.Count == 0 ? string.Empty : AutomationListViewModel.DeliveryLabel(_item.Runs[0]);
-            if (delivery.Length > 0)
-            {
-                delivery = " · " + delivery;
-            }
-            var next = string.IsNullOrEmpty(_item.NextRunAt) ? string.Empty : " · " + StringCatalog.Get("AutomationNextRun") + " " + AutomationSchedule.FormatWall(_item.NextRunAt, _item.TimeZoneId, StringCatalog.Culture);
-            return when + paused + zone + next + last + delivery;
+            var state = _item.Interval == "manual"
+                ? StringCatalog.Get("AutomationManual")
+                : (_item.Paused || !_item.Enabled ? StringCatalog.Get("AutomationPaused") : StringCatalog.Get("AutomationEnabled"));
+            var delivery = _item.Delivery == "telegram"
+                ? StringCatalog.Get("AutomationDeliveryTelegramSummary")
+                : _item.Delivery == "folder"
+                    ? StringCatalog.Get("AutomationDeliveryFolderSummary")
+                    : StringCatalog.Get("AutomationDeliveryArni");
+            return state + " · " + when + " · " + delivery;
         }
 
-        private static string StatusText(StoredAutomationRun run)
+        private string NextLine()
         {
-            if (run.Status == "completed")
+            if (_item.Interval == "manual")
             {
-                return StringCatalog.Get("AutomationDone");
+                return string.Empty;
             }
 
-            if (run.Status == "running")
+            if (_item.Paused || !_item.Enabled)
             {
-                return StringCatalog.Get("AutomationRunning");
+                return StringCatalog.Get("AutomationSchedulePaused");
             }
 
-            if (run.Status == "attention")
+            if (string.IsNullOrEmpty(_item.NextRunAt))
             {
-                return StringCatalog.Get("AutomationNeedsAttention");
+                return string.Empty;
             }
 
-            return string.IsNullOrEmpty(run.Error) ? StringCatalog.Get("AutomationFailed") : run.Error;
+            return StringCatalog.Get("AutomationNextRun") + " " + AutomationSchedule.FormatWall(_item.NextRunAt, _item.TimeZoneId, StringCatalog.Culture);
         }
+
+        private string LastLine()
+        {
+            if (_item.Runs.Count == 0)
+            {
+                return string.Empty;
+            }
+
+            return AutomationListViewModel.HistoryResultLine(_item.Runs[0]);
+        }
+    }
+
+    public sealed class AutomationHistoryRow : ViewModelBase
+    {
+        private readonly AutomationListViewModel _owner;
+        private readonly StoredAutomationRun _run;
+
+        public AutomationHistoryRow(AutomationListViewModel owner, StoredAutomation item, StoredAutomationRun run)
+        {
+            _owner = owner;
+            _run = run;
+            Headline = owner.HistoryHeadline(item, run);
+            ResultLine = AutomationListViewModel.HistoryResultLine(run);
+            CanOpen = !string.IsNullOrWhiteSpace(run.ChatId);
+            OpenCommand = new RelayCommand(() => _owner.OpenRunResult(_run), () => CanOpen);
+        }
+
+        public string Headline { get; }
+        public string ResultLine { get; }
+        public bool CanOpen { get; }
+        public ICommand OpenCommand { get; }
     }
 }
