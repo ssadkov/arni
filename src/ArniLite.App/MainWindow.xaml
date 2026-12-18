@@ -9,7 +9,7 @@
         <Border x:Name="Navigation" Background="#EFF1EB" BorderBrush="#E3E6DE" BorderThickness="0,0,1,0">
             <DockPanel Margin="14,18,14,14">
                 <StackPanel DockPanel.Dock="Top">
-                    <TextBlock Text="arni" FontSize="25" FontWeight="SemiBold" Margin="8,0,4,22" />
+                    <Image Source="pack://application:,,,/UI/ArniLogo.png" Height="30" HorizontalAlignment="Left" Margin="6,0,4,20" RenderOptions.BitmapScalingMode="HighQuality" AutomationProperties.Name="Arni" />
                     <Button Content="{local:Loc NewChat}" Command="{Binding Chat.NewChatCommand}" Style="{StaticResource PrimaryButton}" HorizontalContentAlignment="Left" Padding="14,10" ToolTip="{local:Loc NewChatTip}" Click="NewChat_OnClick" />
                     <Button Content="{local:Loc Automations}" Margin="0,8,0,0" HorizontalContentAlignment="Left" Style="{StaticResource QuietButton}" Command="{Binding Automations.OpenCommand}" />
                     <Border Background="#E5E8E0" CornerRadius="7" Margin="0,10,0,2" Padding="10,8">
@@ -88,65 +88,135 @@
                 </DockPanel>
             </Border>
             <Popup x:Name="AccountPopup" PlacementTarget="{Binding ElementName=AccountButton}" Placement="Bottom" HorizontalOffset="-40" VerticalOffset="6" StaysOpen="True" AllowsTransparency="True" PopupAnimation="Fade">
-                <Border x:Name="AccountPanel" Background="#FFFFFF" BorderBrush="#DCE1D5" BorderThickness="1" CornerRadius="10" Padding="14" Width="360" MaxHeight="480">
+                <Border x:Name="AccountPanel" Background="#FFFFFF" BorderBrush="#DCE1D5" BorderThickness="1" CornerRadius="10" Padding="14" Width="380" MaxHeight="580">
                     <Border.Effect>
                         <DropShadowEffect BlurRadius="16" ShadowDepth="2" Opacity="0.16" />
                     </Border.Effect>
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
                         <StackPanel>
-                            <DockPanel Margin="0,0,0,8">
-                                <Button DockPanel.Dock="Right" Content="{local:Loc Refresh}" Command="{Binding Chat.RefreshAccountCommand}" Style="{StaticResource QuietButton}" Padding="4,2" FontSize="11" />
-                                <TextBlock Text="{Binding Chat.Account.Email}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                            </DockPanel>
-                            <TextBlock Text="{Binding Chat.Account.BalanceText}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,8" />
-                            <Border Background="#F4F5F0" CornerRadius="6" Padding="8" Margin="0,0,0,8"
-                                    Visibility="{Binding Chat.Account.HasBonus, Converter={StaticResource BoolVis}, FallbackValue=Collapsed}">
-                                <StackPanel>
-                                    <TextBlock Text="{local:Loc DeepSeekBonusTitle}" FontWeight="SemiBold" TextWrapping="Wrap" />
-                                    <TextBlock Text="{Binding Chat.Account.BonusSummary}" TextWrapping="Wrap" Margin="0,3,0,0" />
-                                    <ItemsControl ItemsSource="{Binding Chat.Account.BonusLimits}">
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate>
-                                                <TextBlock Text="{Binding}" TextWrapping="Wrap" Margin="0,3,0,0" />
-                                            </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
-                                </StackPanel>
-                            </Border>
-                            <ItemsControl ItemsSource="{Binding Chat.Account.PanelLines}">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <TextBlock Text="{Binding}" TextWrapping="Wrap" Margin="0,0,0,6" />
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                            <ItemsControl ItemsSource="{Binding Chat.Account.Windows}" Margin="0,4,0,8">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <StackPanel Margin="0,0,0,8">
-                                            <TextBlock Text="{Binding Text}" TextWrapping="Wrap" FontSize="12" />
-                                            <Grid Height="6" Margin="0,4,0,0" Visibility="{Binding ShowBar, Converter={StaticResource BoolVis}}">
-                                                <Border Background="#E5E8E0" CornerRadius="3" />
-                                                <Border Width="{Binding BarPixels}" HorizontalAlignment="Left" CornerRadius="3">
-                                                    <Border.Style>
-                                                        <Style TargetType="Border">
-                                                            <Setter Property="Background" Value="#3D7A45" />
-                                                            <Style.Triggers>
-                                                                <DataTrigger Binding="{Binding Level}" Value="warning">
-                                                                    <Setter Property="Background" Value="#C48A12" />
-                                                                </DataTrigger>
-                                                                <DataTrigger Binding="{Binding Level}" Value="exhausted">
-                                                                    <Setter Property="Background" Value="#B42318" />
-                                                                </DataTrigger>
-                                                            </Style.Triggers>
-                                                        </Style>
-                                                    </Border.Style>
+                            <!-- Active tariff layout matching ArniCode cards -->
+                            <StackPanel Visibility="{Binding Chat.Account.HasActiveTariffPlan, Converter={StaticResource BoolVis}, FallbackValue=Collapsed}">
+                                <DockPanel Margin="2,0,2,10">
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding Chat.Account.PlanUntilShort}" FontSize="12" Foreground="#6B7465" VerticalAlignment="Center"
+                                               Visibility="{Binding Chat.Account.HasPlanUntilShort, Converter={StaticResource BoolVis}, FallbackValue=Collapsed}" />
+                                    <TextBlock Text="{Binding Chat.Account.PlanHeaderTitle}" FontSize="14" FontWeight="SemiBold" Foreground="#242824" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                </DockPanel>
+
+                                <!-- Card 1: 30-day main limit -->
+                                <Border Background="#FAFAF8" BorderBrush="#DCE1D5" BorderThickness="1" CornerRadius="8" Padding="10,9" Margin="0,0,0,8">
+                                    <StackPanel>
+                                        <DockPanel Margin="0,0,0,6">
+                                            <TextBlock DockPanel.Dock="Right" Text="{Binding Chat.Account.PeriodRemainingPercentText}" FontSize="12" FontWeight="SemiBold" Foreground="#242824" />
+                                            <TextBlock Text="{local:Loc AccountPlanPeriodTitle}" FontSize="12" FontWeight="SemiBold" Foreground="#242824" TextTrimming="CharacterEllipsis" />
+                                        </DockPanel>
+                                        <ProgressBar Style="{StaticResource ArniQuotaBar}" Value="{Binding Chat.Account.PeriodRemainingPercent, Mode=OneWay}" Tag="{Binding Chat.Account.PeriodLevel}" />
+                                        <TextBlock Text="{Binding Chat.Account.PeriodMeta}" FontSize="11.5" Foreground="#6B7465" Margin="0,6,0,0" TextWrapping="Wrap"
+                                                   Visibility="{Binding Chat.Account.HasPeriodMeta, Converter={StaticResource BoolVis}, FallbackValue=Collapsed}" />
+                                        <TextBlock Text="{Binding Chat.Account.ExtraBalanceText}" FontSize="11.5" Foreground="#6B7465" Margin="0,4,0,0" TextWrapping="Wrap"
+                                                   Visibility="{Binding Chat.Account.HasExtraBalance, Converter={StaticResource BoolVis}, FallbackValue=Collapsed}" />
+                                    </StackPanel>
+                                </Border>
+
+                                <!-- Card 2: Amazon bonus -->
+                                <Border Background="#F2FAF4" BorderBrush="#B7DFC1" BorderThickness="1" CornerRadius="8" Padding="10,9" Margin="0,0,0,8"
+                                        Visibility="{Binding Chat.Account.HasAmazonBonus, Converter={StaticResource BoolVis}, FallbackValue=Collapsed}">
+                                    <StackPanel>
+                                        <DockPanel Margin="0,0,0,6">
+                                            <TextBlock DockPanel.Dock="Right" Text="{Binding Chat.Account.AmazonValueText}" FontSize="12" FontWeight="SemiBold" Foreground="#242824" VerticalAlignment="Center" />
+                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                <TextBlock Text="{local:Loc AccountAmazonBonusTitle}" FontSize="12" FontWeight="SemiBold" Foreground="#242824" VerticalAlignment="Center" />
+                                                <Border Background="#DCF3E2" CornerRadius="4" Padding="6,1" Margin="6,0,0,0" VerticalAlignment="Center">
+                                                    <TextBlock Text="{local:Loc AccountAmazonBonusFree}" FontSize="11" FontWeight="SemiBold" Foreground="#1F7A35" />
                                                 </Border>
-                                            </Grid>
-                                        </StackPanel>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
+                                            </StackPanel>
+                                        </DockPanel>
+                                        <ProgressBar Style="{StaticResource ArniQuotaBar}" Value="{Binding Chat.Account.AmazonRemainingPercent, Mode=OneWay}" Tag="{Binding Chat.Account.AmazonLevel}"
+                                                     Visibility="{Binding Chat.Account.ShowAmazonBar, Converter={StaticResource BoolVis}, FallbackValue=Collapsed}" />
+                                        <TextBlock Text="{local:Loc AccountAmazonBonusHint}" FontSize="11.5" Foreground="#5C6B5E" Margin="0,6,0,0" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </Border>
+
+                                <!-- Card 3: Current short-term rate limits (Variant B stacked) -->
+                                <Border Background="#FAFAF8" BorderBrush="#DCE1D5" BorderThickness="1" CornerRadius="8" Padding="10,9" Margin="0,0,0,8"
+                                        Visibility="{Binding Chat.Account.HasPlanWindows, Converter={StaticResource BoolVis}, FallbackValue=Collapsed}">
+                                    <StackPanel>
+                                        <TextBlock Text="{local:Loc AccountCurrentLimits}" FontSize="12" FontWeight="SemiBold" Foreground="#6B7465" Margin="0,0,0,8" />
+                                        <ItemsControl ItemsSource="{Binding Chat.Account.PlanWindows}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <StackPanel Margin="0,0,0,8">
+                                                        <DockPanel Margin="0,0,0,5">
+                                                            <TextBlock DockPanel.Dock="Right" Text="{Binding PercentText}" FontSize="12" FontWeight="SemiBold" Foreground="#242824" />
+                                                            <TextBlock Text="{Binding Title}" FontSize="12" FontWeight="SemiBold" Foreground="#242824" />
+                                                        </DockPanel>
+                                                        <ProgressBar Style="{StaticResource ArniQuotaBar}" Value="{Binding Percent, Mode=OneWay}" Tag="{Binding Level}" />
+                                                        <TextBlock Text="{Binding Meta}" FontSize="11.5" Foreground="#6B7465" Margin="0,5,0,0" />
+                                                    </StackPanel>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </Border>
+
+                                <TextBlock Text="{Binding Chat.Account.PaidAccessWarning}" FontSize="12" Foreground="#93622D" TextWrapping="Wrap" Margin="2,0,2,6"
+                                           Visibility="{Binding Chat.Account.HasPaidAccessWarning, Converter={StaticResource BoolVis}, FallbackValue=Collapsed}" />
+                                <TextBlock Text="{Binding Chat.Account.FooterStepsText}" FontSize="12" Foreground="#6B7465" Margin="2,0,2,10"
+                                           Visibility="{Binding Chat.Account.HasFooterSteps, Converter={StaticResource BoolVis}, FallbackValue=Collapsed}" />
+                            </StackPanel>
+
+                            <!-- Legacy fallback summary for accounts without an active tariff -->
+                            <StackPanel Visibility="{Binding Chat.Account.ShowLegacySummary, Converter={StaticResource BoolVis}, FallbackValue=Visible}">
+                                <TextBlock Text="{Binding Chat.Account.BalanceText}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,8" />
+                                <Border Background="#F4F5F0" CornerRadius="6" Padding="8" Margin="0,0,0,8"
+                                        Visibility="{Binding Chat.Account.HasBonus, Converter={StaticResource BoolVis}, FallbackValue=Collapsed}">
+                                    <StackPanel>
+                                        <TextBlock Text="{local:Loc DeepSeekBonusTitle}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                        <TextBlock Text="{Binding Chat.Account.BonusSummary}" TextWrapping="Wrap" Margin="0,3,0,0" />
+                                        <ItemsControl ItemsSource="{Binding Chat.Account.BonusLimits}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <TextBlock Text="{Binding}" TextWrapping="Wrap" Margin="0,3,0,0" />
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </Border>
+                                <ItemsControl ItemsSource="{Binding Chat.Account.PanelLines}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Text="{Binding}" TextWrapping="Wrap" Margin="0,0,0,6" />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <ItemsControl ItemsSource="{Binding Chat.Account.Windows}" Margin="0,4,0,8">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <StackPanel Margin="0,0,0,8">
+                                                <TextBlock Text="{Binding Text}" TextWrapping="Wrap" FontSize="12" />
+                                                <Grid Height="6" Margin="0,4,0,0" Visibility="{Binding ShowBar, Converter={StaticResource BoolVis}}">
+                                                    <Border Background="#E5E8E0" CornerRadius="3" />
+                                                    <Border Width="{Binding BarPixels}" HorizontalAlignment="Left" CornerRadius="3">
+                                                        <Border.Style>
+                                                            <Style TargetType="Border">
+                                                                <Setter Property="Background" Value="#3D7A45" />
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding Level}" Value="warning">
+                                                                        <Setter Property="Background" Value="#C48A12" />
+                                                                    </DataTrigger>
+                                                                    <DataTrigger Binding="{Binding Level}" Value="exhausted">
+                                                                        <Setter Property="Background" Value="#B42318" />
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </Border.Style>
+                                                    </Border>
+                                                </Grid>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+
                             <TextBlock Text="{local:Loc Refreshing}" FontSize="11" Foreground="#76816E" Margin="0,0,0,6" Visibility="{Binding Chat.AccountLoading, Converter={StaticResource BoolVis}}" />
                             <TextBlock Text="{Binding Chat.AccountError}" FontSize="12" Foreground="#93622D" TextWrapping="Wrap" Margin="0,0,0,6">
                                 <TextBlock.Style>
@@ -159,12 +229,33 @@
                                     </Style>
                                 </TextBlock.Style>
                             </TextBlock>
-                            <WrapPanel>
-                                <Button Content="{local:Loc BillingTopUp}" Tag="topup" Click="AccountBilling_OnClick" Margin="0,0,8,8" />
-                                <Button Content="{local:Loc BillingExpenses}" Tag="expenses" Click="AccountBilling_OnClick" Margin="0,0,8,8" />
-                                <Button Content="{local:Loc BillingTariffs}" Tag="tariffs" Click="AccountBilling_OnClick" Margin="0,0,8,8" />
-                            </WrapPanel>
-                            <Button Content="{local:Loc SignOut}" Command="{Binding SignOutCommand}" Click="AccountSignOut_OnClick" HorizontalAlignment="Left" Margin="0,8,0,0" />
+
+                            <!-- Primary action row matching ArniCode -->
+                            <Grid Margin="0,0,0,10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Button Grid.Column="0" Content="{local:Loc BillingPlan}" Tag="plan" Style="{StaticResource ArniBluePrimaryButton}" Click="AccountBilling_OnClick" />
+                                <Button Grid.Column="1" Content="{local:Loc BillingTopUp}" Tag="topup" Style="{StaticResource ArniSecondaryButton}" MinWidth="104" Margin="6,0,0,0" Click="AccountBilling_OnClick"
+                                        Visibility="{Binding Chat.Account.ShowTopUp, Converter={StaticResource BoolVis}}" />
+                                <Button Grid.Column="2" Content="{local:Loc BillingExpenses}" Tag="expenses" Style="{StaticResource ArniSecondaryButton}" Margin="6,0,0,0" Click="AccountBilling_OnClick" />
+                            </Grid>
+
+                            <!-- Identity footer strip -->
+                            <Border BorderBrush="#E3E6DE" BorderThickness="0,1,0,0" Padding="2,10,2,0">
+                                <DockPanel>
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Button Content="{local:Loc Refresh}" Command="{Binding Chat.RefreshAccountCommand}" Style="{StaticResource QuietButton}" Padding="6,3" FontSize="11.5" Margin="0,0,4,0" />
+                                        <Button Content="{local:Loc SignOut}" Command="{Binding SignOutCommand}" Style="{StaticResource QuietButton}" Padding="6,3" FontSize="11.5" Foreground="#6B7465" Click="AccountSignOut_OnClick" />
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Image Style="{StaticResource AccountProviderIcon}" Margin="0,0,8,0" />
+                                        <TextBlock Text="{Binding Chat.Account.Email}" FontSize="12.5" FontWeight="SemiBold" Foreground="#242824" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
                         </StackPanel>
                     </ScrollViewer>
                 </Border>

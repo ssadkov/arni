@@ -799,4 +799,19 @@
   <data name="DeepSeekBonusFiveHours" xml:space="preserve"><value>5 сағатқа {0} қолжетімді</value></data>
   <data name="DeepSeekBonusWeek" xml:space="preserve"><value>Аптаға {0} қолжетімді</value></data>
   <data name="ModelBonus" xml:space="preserve"><value>Бонус</value></data>
+  <data name="BillingPlan" xml:space="preserve"><value>Тариф</value></data>
+  <data name="AccountPlanHeader" xml:space="preserve"><value>«{0}» тарифі</value></data>
+  <data name="AccountPlanExpiredHeader" xml:space="preserve"><value>«{0}» тарифі аяқталды{1}</value></data>
+  <data name="AccountPlanUntilShort" xml:space="preserve"><value>{0} дейін</value></data>
+  <data name="AccountPlanPeriodTitle" xml:space="preserve"><value>Негізгі лимит · 30 күн</value></data>
+  <data name="AccountPlanRenewsAt" xml:space="preserve"><value>{0} жаңарады</value></data>
+  <data name="AccountExtraTopUp" xml:space="preserve"><value>Қосымша баланс: {0}</value></data>
+  <data name="AccountAmazonBonusTitle" xml:space="preserve"><value>Amazon бонусы</value></data>
+  <data name="AccountAmazonBonusFree" xml:space="preserve"><value>Тегін</value></data>
+  <data name="AccountAmazonBonusHint" xml:space="preserve"><value>Amazon модельдерінде бірінші жұмсалады</value></data>
+  <data name="AccountCurrentLimits" xml:space="preserve"><value>Ағымдағы лимиттер</value></data>
+  <data name="AccountChipPlan" xml:space="preserve"><value>{0} · {1}% қалды</value></data>
+  <data name="AccountPlanTooltip" xml:space="preserve"><value>«{0}» тарифі · {1}% қалды</value></data>
+  <data name="AccountShortFiveHours" xml:space="preserve"><value>5 сағ</value></data>
+  <data name="AccountShortWeek" xml:space="preserve"><value>апта</value></data>
 </root>

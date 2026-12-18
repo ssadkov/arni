@@ -10,7 +10,7 @@
     <Company>Arnion</Company>
     <RootNamespace>ArniLite</RootNamespace>
     <AssemblyName>ArniLite</AssemblyName>
-    <Version>0.1.11</Version>
+    <Version>0.1.12</Version>
     <RuntimeIdentifiers>win7-x86;win7-x64</RuntimeIdentifiers>
   </PropertyGroup>
   <ItemGroup>
@@ -25,6 +25,9 @@
     <ProjectReference Include="..\ArniLite.Core\ArniLite.Core.csproj" />
     <ProjectReference Include="..\ArniLite.Storage\ArniLite.Storage.csproj" />
     <ProjectReference Include="..\ArniLite.Windows\ArniLite.Windows.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Resource Include="UI\ArniLogo.png" />
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="..\..\README.md">
