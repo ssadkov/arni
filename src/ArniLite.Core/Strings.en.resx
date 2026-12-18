@@ -799,4 +799,19 @@ to work on files with Arni.</value>
   <data name="DeepSeekBonusFiveHours" xml:space="preserve"><value>{0} available for 5 hours</value></data>
   <data name="DeepSeekBonusWeek" xml:space="preserve"><value>{0} available for the week</value></data>
   <data name="ModelBonus" xml:space="preserve"><value>Bonus</value></data>
+  <data name="BillingPlan" xml:space="preserve"><value>Plan</value></data>
+  <data name="AccountPlanHeader" xml:space="preserve"><value>Plan "{0}"</value></data>
+  <data name="AccountPlanExpiredHeader" xml:space="preserve"><value>Plan "{0}" expired{1}</value></data>
+  <data name="AccountPlanUntilShort" xml:space="preserve"><value>until {0}</value></data>
+  <data name="AccountPlanPeriodTitle" xml:space="preserve"><value>Main limit · 30 days</value></data>
+  <data name="AccountPlanRenewsAt" xml:space="preserve"><value>Renews {0}</value></data>
+  <data name="AccountExtraTopUp" xml:space="preserve"><value>Extra balance: {0}</value></data>
+  <data name="AccountAmazonBonusTitle" xml:space="preserve"><value>Amazon bonus</value></data>
+  <data name="AccountAmazonBonusFree" xml:space="preserve"><value>Free</value></data>
+  <data name="AccountAmazonBonusHint" xml:space="preserve"><value>Used first on Amazon models</value></data>
+  <data name="AccountCurrentLimits" xml:space="preserve"><value>Current limits</value></data>
+  <data name="AccountChipPlan" xml:space="preserve"><value>{0} · {1}% left</value></data>
+  <data name="AccountPlanTooltip" xml:space="preserve"><value>Plan "{0}" · {1}% left</value></data>
+  <data name="AccountShortFiveHours" xml:space="preserve"><value>5h</value></data>
+  <data name="AccountShortWeek" xml:space="preserve"><value>week</value></data>
 </root>

@@ -799,4 +799,19 @@
   <data name="DeepSeekBonusFiveHours" xml:space="preserve"><value>На 5 часов доступно {0}</value></data>
   <data name="DeepSeekBonusWeek" xml:space="preserve"><value>На неделю доступно {0}</value></data>
   <data name="ModelBonus" xml:space="preserve"><value>Бонус</value></data>
+  <data name="BillingPlan" xml:space="preserve"><value>Тариф</value></data>
+  <data name="AccountPlanHeader" xml:space="preserve"><value>Тариф «{0}»</value></data>
+  <data name="AccountPlanExpiredHeader" xml:space="preserve"><value>Тариф «{0}» закончился{1}</value></data>
+  <data name="AccountPlanUntilShort" xml:space="preserve"><value>до {0}</value></data>
+  <data name="AccountPlanPeriodTitle" xml:space="preserve"><value>Основной лимит · 30 дней</value></data>
+  <data name="AccountPlanRenewsAt" xml:space="preserve"><value>Обновится {0}</value></data>
+  <data name="AccountExtraTopUp" xml:space="preserve"><value>Доп. баланс (докупка): {0}</value></data>
+  <data name="AccountAmazonBonusTitle" xml:space="preserve"><value>Бонус Amazon</value></data>
+  <data name="AccountAmazonBonusFree" xml:space="preserve"><value>Бесплатно</value></data>
+  <data name="AccountAmazonBonusHint" xml:space="preserve"><value>Списывается первым на моделях Amazon</value></data>
+  <data name="AccountCurrentLimits" xml:space="preserve"><value>Текущие лимиты</value></data>
+  <data name="AccountChipPlan" xml:space="preserve"><value>{0} · осталось {1}%</value></data>
+  <data name="AccountPlanTooltip" xml:space="preserve"><value>Тариф «{0}» · осталось {1}%</value></data>
+  <data name="AccountShortFiveHours" xml:space="preserve"><value>5 ч</value></data>
+  <data name="AccountShortWeek" xml:space="preserve"><value>неделя</value></data>
 </root>
