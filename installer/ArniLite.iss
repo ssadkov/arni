@@ -87,6 +87,31 @@ Filename: "{app}\ArniLite.exe"; Description: "{cm:Launch}"; Flags: nowait postin
 Filename: "{app}\ArniLite.exe"; Flags: nowait; Check: IsAppUpdate
 
 [Code]
+procedure CurStepChanged(CurStep: TSetupStep);
+var
+  LegacyLinkPath, AppPath, LegacyTarget: String;
+  Shell, LegacyLink: Variant;
+begin
+  if CurStep <> ssPostInstall then Exit;
+
+  LegacyLinkPath := ExpandConstant('{autoprograms}\Arni Lite.lnk');
+  if not FileExists(LegacyLinkPath) then Exit;
+  if not FileExists(ExpandConstant('{autoprograms}\Arni.lnk')) then Exit;
+
+  { Previous installers left a duplicate Start Menu entry on upgrades. }
+  try
+    AppPath := ExpandConstant('{app}\ArniLite.exe');
+    Shell := CreateOleObject('WScript.Shell');
+    LegacyLink := Shell.CreateShortcut(LegacyLinkPath);
+    LegacyTarget := LegacyLink.TargetPath;
+    if CompareText(LegacyTarget, AppPath) = 0 then
+      if not DeleteFile(LegacyLinkPath) then
+        Log('Could not remove the legacy Arni Lite Start Menu shortcut.');
+  except
+    Log('Could not inspect the legacy Arni Lite Start Menu shortcut.');
+  end;
+end;
+
 function IsAppUpdate: Boolean;
 begin
   Result := ExpandConstant('{param:ARNIUPDATE|0}') = '1';
