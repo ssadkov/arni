@@ -111,7 +111,7 @@
   <data name="CopyMessage" xml:space="preserve">
     <value>Копировать сообщение</value>
   </data>
-  <data name="Automations" xml:space="preserve"><value>Автоматизации</value></data>
+  <data name="Automations" xml:space="preserve"><value>Запланировано</value></data>
   <data name="AutomationHint" xml:space="preserve"><value>Задача открывает новый чат по расписанию, пока Arni запущен. Если включено продолжение в трее, закрытое окно не останавливает задачи. После полного выхода один пропущенный запуск выполняется при следующем открытии. При выключенном или спящем компьютере запуск в назначенное время недоступен.</value></data>
   <data name="AutomationName" xml:space="preserve"><value>Название</value></data>
   <data name="AutomationPrompt" xml:space="preserve"><value>Задание</value></data>
@@ -194,7 +194,7 @@
   <data name="AutomationTelegramUnlink" xml:space="preserve"><value>Отвязать Telegram</value></data>
   <data name="SettingsTelegram" xml:space="preserve"><value>Telegram</value></data>
   <data name="SettingsTelegramSignIn" xml:space="preserve"><value>Войдите в аккаунт, чтобы управлять привязкой Telegram.</value></data>
-  <data name="SettingsTelegramNone" xml:space="preserve"><value>Личный чат не привязан. Привязку можно сделать в «Автоматизации», когда выберете доставку в Telegram.</value></data>
+  <data name="SettingsTelegramNone" xml:space="preserve"><value>Личный чат не привязан. Привязку можно сделать в разделе «Запланировано», когда выберете доставку в Telegram.</value></data>
   <data name="SettingsTelegramLinked" xml:space="preserve"><value>Привязан личный чат Telegram.</value></data>
   <data name="SettingsTelegramLinkedNamed" xml:space="preserve"><value>Привязан личный чат {0}.</value></data>
   <data name="SettingsTelegramUnlinkHint" xml:space="preserve"><value>Отвязка действует на весь аккаунт и на все задачи со сводкой в Telegram.</value></data>
