@@ -455,6 +455,9 @@ to work on files with Arni.</value>
   <data name="RunCommand" xml:space="preserve">
     <value>Running command</value>
   </data>
+  <data name="RunPython" xml:space="preserve">
+    <value>Run Python</value>
+  </data>
   <data name="ChangeFile" xml:space="preserve">
     <value>Changing file</value>
   </data>

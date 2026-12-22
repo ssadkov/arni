@@ -455,6 +455,9 @@
   <data name="RunCommand" xml:space="preserve">
     <value>Пәрменді орындау</value>
   </data>
+  <data name="RunPython" xml:space="preserve">
+    <value>Python іске қосу</value>
+  </data>
   <data name="ChangeFile" xml:space="preserve">
     <value>Файлды өзгерту</value>
   </data>

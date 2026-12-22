@@ -154,6 +154,7 @@ namespace ArniLite.UnitTests
             Assert.True(BackgroundToolPolicy.IsAllowed("read_file", true));
             Assert.True(BackgroundToolPolicy.IsAllowed("search_text", true));
             Assert.False(BackgroundToolPolicy.IsAllowed("run_command", true));
+            Assert.False(BackgroundToolPolicy.IsAllowed("run_python", true));
             Assert.False(BackgroundToolPolicy.IsAllowed("propose_file_change", true));
             Assert.False(BackgroundToolPolicy.IsAllowed("generate_image", true));
             var closed = new List<string>();
@@ -166,6 +167,7 @@ namespace ArniLite.UnitTests
             Assert.Contains("web_search", open);
             Assert.Contains("read_page", open);
             Assert.DoesNotContain("run_command", open);
+            Assert.DoesNotContain("run_python", open);
             Assert.DoesNotContain("propose_file_change", open);
         }
     }

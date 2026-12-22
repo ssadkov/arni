@@ -235,13 +235,25 @@ namespace ArniLite.Api
                     ["save_path"] = StringProp("Unused PNG path relative to the project, for example public/generated/hero.png."),
                     ["aspect_ratio"] = new JObject { ["type"] = "string", ["enum"] = new JArray("16:9", "1:1", "21:9", "2:3", "3:2", "4:5", "5:4", "9:16", "9:21") },
                 }, new JArray("prompt", "save_path")),
-                Function("run_command", "Run one non-interactive command after the user confirms it. Pass an exact user-supplied command unchanged. The project folder is not a sandbox. Set timeout_ms to at least 300000 when hashing many files.", new JObject
+                Function("run_python", "Run Python 3 source directly after the user confirms it. Prefer this for spreadsheet or data work in Python, including writing XLSX formulas with literal dollar signs. "
+                    + "Send raw Python in code with no shell command or Markdown. Python and imported packages must already be installed. "
+                    + "Uses the selected project as the working directory when available. Runs as the current user and can access files outside the project.", new JObject
+                {
+                    ["code"] = StringProp("Python 3 source code, including any imports and newlines."),
+                    ["cwd"] = StringProp("Relative working directory inside the project."),
+                    ["timeout_ms"] = new JObject { ["type"] = "integer", ["minimum"] = 1000, ["maximum"] = 600000 },
+                }, new JArray("code")),
+                Function("run_command", "Run one non-interactive command after the user confirms it. PowerShell is used if shell is omitted. Pass an exact user-supplied command unchanged. "
+                    + "Use run_python for generated Python code. If a PowerShell command must embed multiline Python, use a single-quoted here-string piped to python -. Put only Python source inside the here-string. Never put a python -c command inside it. "
+                    + "Example: @'\nprint('=C2/SUM(C$2:C$4)')\n'@ | python -\n"
+                    + "Start the Python code on the next line after the opening delimiter and put the closing delimiter at the start of a new line. This preserves literal dollar signs in Excel formulas. "
+                    + "The project folder is not a sandbox. Set timeout_ms to at least 300000 when hashing many files.", new JObject
                 {
                     ["shell"] = new JObject { ["type"] = "string", ["enum"] = new JArray("powershell", "cmd") },
                     ["command"] = StringProp("The command text."),
                     ["cwd"] = StringProp("Relative working directory inside the project."),
                     ["timeout_ms"] = new JObject { ["type"] = "integer", ["minimum"] = 1000, ["maximum"] = 600000 },
-                }, new JArray("shell", "command")),
+                }, new JArray("command")),
             };
         }
 

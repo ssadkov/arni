@@ -16,11 +16,36 @@ namespace ArniLite.Windows
     {
         public const int OutputCharLimit = 64 * 1024;
 
-        public Task<ProcessRunResult> RunPowerShellAsync(string command, int timeoutMs, CancellationToken cancellationToken)
-        {
-            var powershell = Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe");
-            return RunProcessAsync(powershell, "-NoLogo -NoProfile -NonInteractive -Command -", command, Path.GetTempPath(), timeoutMs, cancellationToken);
-        }
+        internal static readonly string PowerShellExecutable = Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe");
+
+        // Windows PowerShell's -Command - reads the redirected input in the OEM code page.
+        // Bootstrap with ASCII-compatible arguments and decode the approved script explicitly.
+        private const string PowerShellBootstrap = @"
+$utf8 = New-Object System.Text.UTF8Encoding -ArgumentList $false
+[Console]::OutputEncoding = $utf8
+$OutputEncoding = $utf8
+$env:PYTHONIOENCODING = 'utf-8'
+$reader = New-Object System.IO.StreamReader -ArgumentList ([Console]::OpenStandardInput()), $utf8
+try {
+    $script = [ScriptBlock]::Create($reader.ReadToEnd())
+} catch {
+    Write-Error -ErrorRecord $_
+    exit 1
+} finally {
+    $reader.Dispose()
+}
+& $script
+$succeeded = $?
+if ($succeeded) { exit 0 }
+if ($LASTEXITCODE) { exit $LASTEXITCODE }
+exit 1
+";
+
+        internal static readonly string PowerShellArguments = "-NoLogo -NoProfile -NonInteractive -EncodedCommand "
+            + Convert.ToBase64String(Encoding.Unicode.GetBytes(PowerShellBootstrap));
+
+        public Task<ProcessRunResult> RunPowerShellAsync(string command, int timeoutMs, CancellationToken cancellationToken) =>
+            RunProcessAsync(PowerShellExecutable, PowerShellArguments, command, Path.GetTempPath(), timeoutMs, cancellationToken);
 
         public Task<ProcessRunResult> RunProcessAsync(string fileName, string arguments, string standardInput, string workingDirectory, int timeoutMs, CancellationToken cancellationToken)
         {
@@ -41,10 +66,15 @@ namespace ArniLite.Windows
         {
             var started = Stopwatch.StartNew();
             var result = new ProcessRunResult();
-            if (!File.Exists(fileName))
+            var executable = Path.GetFileName(fileName) == fileName ? FindOnPath(fileName) : fileName;
+            if (executable == null || !File.Exists(executable))
             {
                 result.Status = "failed";
                 result.JobDetail = "The program was not found.";
+                if (Path.GetFileName(fileName) == fileName)
+                {
+                    result.Stderr = fileName + " was not found on PATH.";
+                }
                 result.DurationMs = started.ElapsedMilliseconds;
                 return result;
             }
@@ -77,8 +107,8 @@ namespace ArniLite.Windows
                     hStdOutput = stdoutWrite,
                     hStdError = stderrWrite,
                 };
-                var commandLine = new StringBuilder(Quote(fileName) + (arguments.Length == 0 ? string.Empty : " " + arguments));
-                if (!CreateProcess(fileName, commandLine, IntPtr.Zero, IntPtr.Zero, true, CreateSuspended | CreateNoWindow, IntPtr.Zero, directory, ref startup, out var info))
+                var commandLine = new StringBuilder(Quote(executable) + (arguments.Length == 0 ? string.Empty : " " + arguments));
+                if (!CreateProcess(executable, commandLine, IntPtr.Zero, IntPtr.Zero, true, CreateSuspended | CreateNoWindow, IntPtr.Zero, directory, ref startup, out var info))
                 {
                     throw new Win32Exception(Marshal.GetLastWin32Error());
                 }
@@ -118,7 +148,7 @@ namespace ArniLite.Windows
                     stdinWrite = IntPtr.Zero;
                     if (!string.IsNullOrEmpty(standardInput))
                     {
-                        var payload = new UTF8Encoding(encoderShouldEmitUTF8Identifier: true).GetBytes(standardInput);
+                        var payload = Encoding.UTF8.GetBytes(standardInput);
                         if (payload.Length == 0 || payload[payload.Length - 1] != (byte)'\n')
                         {
                             var withNewLine = new byte[payload.Length + 1];
@@ -172,6 +202,30 @@ namespace ArniLite.Windows
             }
 
             return result;
+        }
+
+        private static string? FindOnPath(string fileName)
+        {
+            var path = Environment.GetEnvironmentVariable("PATH") ?? string.Empty;
+            foreach (var entry in path.Split(Path.PathSeparator))
+            {
+                var directory = entry.Trim().Trim('"');
+                // Skip relative entries so a project cannot supply the executable by name.
+                var absolute = directory.StartsWith(@"\\", StringComparison.Ordinal)
+                    || (directory.Length >= 3 && directory[1] == ':' && (directory[2] == '\\' || directory[2] == '/'));
+                if (!absolute)
+                {
+                    continue;
+                }
+
+                var candidate = directory + Path.DirectorySeparatorChar + fileName;
+                if (File.Exists(candidate))
+                {
+                    return candidate;
+                }
+            }
+
+            return null;
         }
 
         private static string Wait(IntPtr processHandle, int timeoutMs, CancellationToken cancellationToken, Action stop)

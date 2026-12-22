@@ -62,6 +62,7 @@ namespace ArniLite.Windows
                     case "generate_image":
                         return await ImageAsync(turnId, round, call, args, cancellationToken).ConfigureAwait(false);
                     case "run_command":
+                    case "run_python":
                         return await CommandAsync(turnId, round, call, args, cancellationToken).ConfigureAwait(false);
                     default:
                         if (_remote != null && _remote.Owns(call.Name))
@@ -472,9 +473,15 @@ namespace ArniLite.Windows
 
         private async Task<ToolExecution> CommandAsync(string turnId, int round, ToolCallRecord call, JObject args, CancellationToken cancellationToken)
         {
-            var shell = ((string)args["shell"] ?? string.Empty).ToLowerInvariant();
-            var command = (string)args["command"] ?? string.Empty;
-            if (command.Length == 0 || (shell != "powershell" && shell != "cmd"))
+            var isPython = call.Name == "run_python";
+            var shell = isPython ? "python" : ((string)args["shell"] ?? "powershell").ToLowerInvariant();
+            var command = (string)args[isPython ? "code" : "command"] ?? string.Empty;
+            if (isPython && string.IsNullOrWhiteSpace(command))
+            {
+                return Fail("failed", "code must contain Python source.", true);
+            }
+
+            if (!isPython && (command.Length == 0 || (shell != "powershell" && shell != "cmd")))
             {
                 return Fail("failed", "shell must be powershell or cmd, and command must not be empty.", true);
             }
@@ -510,7 +517,7 @@ namespace ArniLite.Windows
             var body = shell + " in " + cwd + Environment.NewLine + command
                 + Environment.NewLine + "The command runs as the current user, not inside a sandbox.";
             var allowed = _approval.AllowSideEffectsForSession
-                || await _approval.ApproveAsync("Запустить команду", body, cancellationToken).ConfigureAwait(false);
+                || await _approval.ApproveAsync(isPython ? StringCatalog.Get("RunPython") : "Запустить команду", body, cancellationToken).ConfigureAwait(false);
             if (!allowed)
             {
                 var denied = SideEffectGuard.Result("denied", "The user denied the command.");
@@ -520,11 +527,16 @@ namespace ArniLite.Windows
 
             _journal.Append(new SideEffectEntry { Key = key, ArgumentsHash = hash, State = "executing" });
             ProcessRunResult ran;
-            if (shell == "powershell")
+            if (isPython)
             {
                 ran = await _processes.RunProcessAsync(
-                    Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"),
-                    "-NoLogo -NoProfile -NonInteractive -Command -",
+                    "python.exe", "-X utf8 -", command, cwd, timeout, cancellationToken).ConfigureAwait(false);
+            }
+            else if (shell == "powershell")
+            {
+                ran = await _processes.RunProcessAsync(
+                    ProcessRunner.PowerShellExecutable,
+                    ProcessRunner.PowerShellArguments,
                     command,
                     cwd,
                     timeout,
@@ -553,7 +565,7 @@ namespace ArniLite.Windows
                 }
             }
 
-            var status = ran.Status == "completed" ? "completed" : ran.Status;
+            var status = isPython && ran.Status == "completed" && ran.ExitCode != 0 ? "failed" : ran.Status;
             var json = new JObject
             {
                 ["schema_version"] = 1,

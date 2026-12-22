@@ -455,6 +455,9 @@
   <data name="RunCommand" xml:space="preserve">
     <value>Выполнение команды</value>
   </data>
+  <data name="RunPython" xml:space="preserve">
+    <value>Запуск Python</value>
+  </data>
   <data name="ChangeFile" xml:space="preserve">
     <value>Изменение файла</value>
   </data>
