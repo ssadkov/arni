@@ -30,14 +30,24 @@ namespace ArniLite
         private object[] _statusArgs = Array.Empty<object>();
         private DateTime _started;
         private double _progress;
+        private int _meterLevel;
+        private int _displayedSecond;
+        private static readonly int[][] MeterHeights =
+        {
+            new[] { 2, 2, 2, 2 },
+            new[] { 5, 2, 2, 2 },
+            new[] { 5, 8, 2, 2 },
+            new[] { 5, 8, 11, 2 },
+            new[] { 5, 8, 11, 14 },
+        };
         private bool _refreshingDevices;
         public event EventHandler? StateChanged;
         public DictationViewModel(PreferencesStore preferences, VerifiedDownload download, Action<string> insertText, Func<bool> canStart)
         {
             _preferences = preferences; _package = new WhisperPackage(download); _recognizer = new WhisperRecognizer(_package, new ProcessRunner());
             _insertText = insertText; _canStart = canStart; _dispatcher = Dispatcher.CurrentDispatcher;
-            _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
-            _timer.Tick += (_, _) => { Notify(nameof(RecordingTime)); if (DateTime.UtcNow - _started >= TimeSpan.FromSeconds(MicrophoneRecorder.MaximumSeconds)) _ = FinishAsync(); };
+            _timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
+            _timer.Tick += (_, _) => UpdateRecordingDisplay();
             InstallCommand = new RelayCommand(async () => await InstallAsync(), () => !IsActive);
             RemoveCommand = new RelayCommand(Remove, () => !IsActive && IsInstalled);
             ToggleCommand = new RelayCommand(async () => await ToggleAsync(), () => IsRecording || (!IsBusy && _canStart()));
@@ -64,7 +74,28 @@ namespace ArniLite
         public string Status => StringCatalog.Get(_statusKey, _statusArgs);
         public string InstallationStatus => StringCatalog.Get(IsInstalled ? "SpeechInstalled" : "SpeechNotInstalled");
         public string ToggleLabel => StringCatalog.Get(IsRecording ? "SpeechFinish" : "SpeechStart");
-        public string RecordingTime => IsRecording ? ((int)(DateTime.UtcNow - _started).TotalSeconds).ToString() + " / 120 " + StringCatalog.Get("SecondsShort") : "";
+        public string RecordingTime => IsRecording ? TimeSpan.FromSeconds(_displayedSecond).ToString(@"mm\:ss") : "";
+        public IReadOnlyList<int> MeterBars => MeterHeights[_meterLevel];
+
+        private void UpdateRecordingDisplay()
+        {
+            if (_recorder == null) return;
+
+            var level = _recorder.Level;
+            if (level != _meterLevel)
+            {
+                _meterLevel = level;
+                Notify(nameof(MeterBars));
+            }
+
+            var elapsed = (int)(DateTime.UtcNow - _started).TotalSeconds;
+            if (elapsed != _displayedSecond)
+            {
+                _displayedSecond = elapsed;
+                Notify(nameof(RecordingTime));
+            }
+            if (elapsed >= MicrophoneRecorder.MaximumSeconds) _ = FinishAsync();
+        }
         private void SetStatus(string key, params object[] args) { _statusKey = key; _statusArgs = args; Notify(nameof(Status)); Notify(nameof(HasStatus)); }
         private void Save()
         {
@@ -113,7 +144,7 @@ namespace ArniLite
             {
                 _recorder = new MicrophoneRecorder();
                 _recorder.LimitReached += LimitReached;
-                _recorder.Start(MicrophoneId); _started = DateTime.UtcNow; _timer.Start(); SetStatus("SpeechRecording");
+                _recorder.Start(MicrophoneId); _started = DateTime.UtcNow; _displayedSecond = 0; _meterLevel = 0; _timer.Start(); SetStatus("SpeechRecording");
             }
             catch (Exception ex) { DiagnosticLog.Current.Write("speech_capture_failed", exception: ex); _recorder?.Dispose(); _recorder = null; SetStatus("SpeechMicrophoneFailed"); }
             Changed();
@@ -143,7 +174,7 @@ namespace ArniLite
         }
         public void Changed()
         {
-            foreach (var name in new[] { nameof(IsRecording), nameof(IsBusy), nameof(IsActive), nameof(IsInstalled), nameof(InstallationStatus), nameof(ToggleLabel), nameof(RecordingTime), nameof(Status), nameof(Progress) }) Notify(name);
+            foreach (var name in new[] { nameof(IsRecording), nameof(IsBusy), nameof(IsActive), nameof(IsInstalled), nameof(InstallationStatus), nameof(ToggleLabel), nameof(RecordingTime), nameof(MeterBars), nameof(Status), nameof(Progress) }) Notify(name);
             foreach (var command in new[] { InstallCommand, RemoveCommand, ToggleCommand, CancelCommand, RefreshDevicesCommand }) (command as RelayCommand)?.Raise();
             StateChanged?.Invoke(this, EventArgs.Empty);
         }

@@ -507,8 +507,11 @@
     <value>Жоба қалтасын таңдаңыз</value>
   </data>
   <data name="ToolRunning" xml:space="preserve">
-    <value>{0} орындалуда…</value>
+    <value>{0}…</value>
   </data>
+  <data name="ToolWithFile" xml:space="preserve"><value>{0} · {1}</value></data>
+  <data name="ModelRoutingNotice" xml:space="preserve"><value>{1} → {0}</value></data>
+  <data name="FreeModelRoutingNotice" xml:space="preserve"><value>{1} → {0} · тегін</value></data>
   <data name="ToolDone" xml:space="preserve">
     <value>Дайын. Модель нәтижені оқып жатыр…</value>
   </data>
@@ -741,12 +744,12 @@
   <data name="SpeechNotInstalled" xml:space="preserve"><value>Модель орнатылмаған.</value></data>
   <data name="SpeechDownloading" xml:space="preserve"><value>Қозғалтқыш пен модель жүктеліп, тексерілуде. Бірнеше минут кетуі мүмкін.</value></data>
   <data name="SpeechReady" xml:space="preserve"><value>Дайын. Хабарлама өрісінің жанындағы «Диктант» түймесін басыңыз.</value></data>
-  <data name="SpeechStart" xml:space="preserve"><value>Диктант</value></data>
+  <data name="SpeechStart" xml:space="preserve"><value>Дауыспен енгізу</value></data>
   <data name="SpeechFinish" xml:space="preserve"><value>Жазуды аяқтау</value></data>
   <data name="SpeechTip" xml:space="preserve"><value>Сөйлеуді жазып, танылған мәтінді хабарлама жобасына енгізу</value></data>
   <data name="SpeechInstallFirst" xml:space="preserve"><value>Whisper base моделін Баптаулар → Диктант бөлімінде орнатыңыз.</value></data>
   <data name="SpeechRecording" xml:space="preserve"><value>Жазылуда. Сөйлеуді тану үшін «Жазуды аяқтау» түймесін басыңыз. Ең көбі 2 минут.</value></data>
-  <data name="SpeechRecognizing" xml:space="preserve"><value>Сөйлеу осы компьютерде танылуда…</value></data>
+  <data name="SpeechRecognizing" xml:space="preserve"><value>Сөйлеуді тану…</value></data>
   <data name="SpeechInserted" xml:space="preserve"><value>Мәтін жобаға қосылды. Жібермес бұрын тексеріңіз.</value></data>
   <data name="SpeechNoWords" xml:space="preserve"><value>Сөйлеу анықталмады. Микрофонға жақынырақ сөйлеп көріңіз.</value></data>
   <data name="SpeechMicrophoneFailed" xml:space="preserve"><value>Микрофон ашылмады. Құрылғыны және жазуға берілген рұқсатты тексеріңіз.</value></data>

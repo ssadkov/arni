@@ -46,6 +46,7 @@ namespace ArniLite
             Notify(nameof(Activity));
             Notify(nameof(HasActivity));
             Notify(nameof(ShowLoader));
+            Notify(nameof(ModelRoutingNotice));
             RaiseAll();
         }
 
@@ -71,6 +72,8 @@ namespace ArniLite
             public string PermissionBody = string.Empty;
             public string Activity = string.Empty;
             public bool ShowLoader;
+            public readonly List<string> RoutedModels = new List<string>();
+            public string RoutingRequestedModel = string.Empty;
             public string ModelId = string.Empty;
             public bool Background;
             public string RunStatus = string.Empty;

@@ -269,7 +269,7 @@
                                     <StackPanel>
                                         <DockPanel Margin="0,0,0,8">
                                             <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Command="{Binding CopyCommand}" ToolTip="{Binding CopyToolTip}" AutomationProperties.Name="{Binding CopyToolTip}" />
-                                            <TextBlock Text="{Binding DisplayTitle}" FontSize="11" FontWeight="SemiBold" Foreground="#71806A" VerticalAlignment="Center" />
+                                            <TextBlock Text="{Binding DisplayTitle}" FontSize="11" FontWeight="SemiBold" Foreground="#64735C" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                                         </DockPanel>
                                         <TextBox IsReadOnly="True" BorderThickness="0" Background="Transparent" TextWrapping="Wrap" AcceptsReturn="True" FontFamily="Consolas" FontSize="13" Text="{Binding Body, Mode=OneWay}" MaxHeight="240" VerticalScrollBarVisibility="Auto" Visibility="{Binding IsCodeBlock, Converter={StaticResource BoolVis}}" local:TranscriptSelection.Enable="True" />
                                         <Expander Header="{local:Loc ToolDetails}" FontSize="11" Foreground="#71806A" Visibility="{Binding IsTool, Converter={StaticResource BoolVis}}">
@@ -339,8 +339,70 @@
                 </Border>
                 <Button Content="{Binding Updates.AvailableLabel}" Click="Updates_OnClick" HorizontalAlignment="Left" Margin="0,0,0,8" Visibility="{Binding Updates.HasUpdate, Converter={StaticResource BoolVis}}" />
                 <TextBlock Text="{Binding Dictation.Status}" TextWrapping="Wrap" Foreground="#64765A" FontSize="12" Margin="4,0,0,8" Visibility="{Binding Dictation.HasStatus, Converter={StaticResource BoolVis}}" />
-                <TextBlock Text="{Binding Dictation.RecordingTime}" Foreground="#93622D" FontSize="12" Margin="4,0,0,8" Visibility="{Binding Dictation.IsRecording, Converter={StaticResource BoolVis}}" />
-                <TextBlock Text="{Binding Chat.Activity}" Foreground="#64765A" FontSize="12" Margin="4,0,0,8" Visibility="{Binding Chat.HasActivity, Converter={StaticResource BoolVis}}" />
+                <StackPanel Orientation="Horizontal" Margin="4,0,0,8" Visibility="{Binding Dictation.IsRecording, Converter={StaticResource BoolVis}}">
+                    <ItemsControl ItemsSource="{Binding Dictation.MeterBars}" Height="14" Margin="0,0,8,0">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Orientation="Horizontal" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Rectangle Width="3" Height="{Binding}" Margin="0,0,2,0" VerticalAlignment="Bottom"
+                                           RadiusX="1.5" RadiusY="1.5" Fill="#7739DA" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Text="{Binding Dictation.RecordingTime}" Foreground="#5E408F" FontSize="12" VerticalAlignment="Center" />
+                </StackPanel>
+                <StackPanel Margin="4,0,0,8" Orientation="Horizontal" Visibility="{Binding Chat.HasActivity, Converter={StaticResource BoolVis}}">
+                    <Path Width="14" Height="14" Margin="0,0,7,0" VerticalAlignment="Center" Stretch="Uniform"
+                          Data="M 7,1 A 6,6 0 1 1 1,7" Stroke="#7739DA" StrokeThickness="1.7"
+                          StrokeStartLineCap="Round" StrokeEndLineCap="Round" RenderTransformOrigin="0.5,0.5">
+                        <Path.RenderTransform>
+                            <RotateTransform />
+                        </Path.RenderTransform>
+                        <Path.Style>
+                            <Style TargetType="Path">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Chat.ShowLoader}" Value="True">
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </DataTrigger>
+                                    <MultiDataTrigger>
+                                        <MultiDataTrigger.Conditions>
+                                            <Condition Binding="{Binding Chat.ShowLoader}" Value="True" />
+                                            <Condition Binding="{Binding Source={x:Static SystemParameters.ClientAreaAnimation}}" Value="True" />
+                                        </MultiDataTrigger.Conditions>
+                                        <MultiDataTrigger.EnterActions>
+                                            <BeginStoryboard Name="RotateActivity">
+                                                <Storyboard>
+                                                    <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(RotateTransform.Angle)"
+                                                                     From="0" To="360" Duration="0:0:0.9" RepeatBehavior="Forever" />
+                                                </Storyboard>
+                                            </BeginStoryboard>
+                                        </MultiDataTrigger.EnterActions>
+                                        <MultiDataTrigger.ExitActions>
+                                            <RemoveStoryboard BeginStoryboardName="RotateActivity" />
+                                        </MultiDataTrigger.ExitActions>
+                                    </MultiDataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Path.Style>
+                    </Path>
+                    <TextBlock Text="{Binding Chat.Activity}" Foreground="#64765A" FontSize="12" />
+                </StackPanel>
+                <TextBlock Text="{Binding Chat.ModelRoutingNotice}" Foreground="#5E408F" FontSize="12" Margin="4,0,4,8" TextWrapping="Wrap">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Chat.ModelRoutingNotice}" Value="">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
                 <TextBlock Text="{Binding Chat.AttachmentError}" Foreground="#93622D" FontSize="12" TextWrapping="Wrap" Margin="4,0,0,8">
                     <TextBlock.Style>
                         <Style TargetType="TextBlock">
@@ -396,7 +458,24 @@
                             <Button DockPanel.Dock="Left" Style="{StaticResource AttachButton}" Margin="0,0,8,0" Click="Attach_OnClick" ToolTip="{local:Loc AddContext}" IsEnabled="{Binding Chat.CanChangeContext}" AutomationProperties.Name="{local:Loc AddContext}" />
                             <Button DockPanel.Dock="Right" Content="{local:Loc Send}" Style="{StaticResource PrimaryButton}" Command="{Binding Chat.SendCommand}" Visibility="{Binding Chat.IsBusy, Converter={StaticResource BoolVis}, ConverterParameter=invert}" />
                             <Button DockPanel.Dock="Right" Content="{local:Loc StopAction}" Command="{Binding Chat.StopCommand}" Visibility="{Binding Chat.IsBusy, Converter={StaticResource BoolVis}}" />
-                            <Button DockPanel.Dock="Right" Content="{Binding Dictation.ToggleLabel}" Click="Dictate_OnClick" Margin="0,0,8,0" ToolTip="{local:Loc SpeechTip}" AutomationProperties.Name="{local:Loc Dictation}" />
+                            <Button DockPanel.Dock="Right" Click="Dictate_OnClick" Width="34" Padding="7,4" Margin="0,0,8,0"
+                                    ToolTip="{Binding Dictation.ToggleLabel}" AutomationProperties.Name="{Binding Dictation.ToggleLabel}">
+                                <Path Width="16" Height="16" Stretch="Uniform" StrokeThickness="1.6" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round">
+                                    <Path.Style>
+                                        <Style TargetType="Path">
+                                            <Setter Property="Data" Value="M 8,2 C 6.4,2 5.3,3.2 5.3,4.6 L 5.3,8 C 5.3,9.5 6.4,10.6 8,10.6 C 9.6,10.6 10.7,9.5 10.7,8 L 10.7,4.6 C 10.7,3.2 9.6,2 8,2 M 3,8 A 5,5 0 0 0 13,8 M 8,13 L 8,15 M 5.5,15 L 10.5,15" />
+                                            <Setter Property="Stroke" Value="#40523A" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Dictation.IsRecording}" Value="True">
+                                                    <Setter Property="Data" Value="M 4,4 H 12 V 12 H 4 Z" />
+                                                    <Setter Property="Stroke" Value="{x:Null}" />
+                                                    <Setter Property="Fill" Value="#7739DA" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Path.Style>
+                                </Path>
+                            </Button>
                             <Button DockPanel.Dock="Right" Content="{local:Loc Cancel}" Command="{Binding Dictation.CancelCommand}" Visibility="{Binding Dictation.IsBusy, Converter={StaticResource BoolVis}}" Margin="0,0,8,0" />
                             <Grid Margin="0,0,10,0" IsEnabled="{Binding Chat.CanChangeContext}">
                                 <Grid.ColumnDefinitions>

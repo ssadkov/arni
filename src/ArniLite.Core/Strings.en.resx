@@ -507,8 +507,11 @@ to work on files with Arni.</value>
     <value>Select a project folder</value>
   </data>
   <data name="ToolRunning" xml:space="preserve">
-    <value>Running {0}…</value>
+    <value>{0}…</value>
   </data>
+  <data name="ToolWithFile" xml:space="preserve"><value>{0} · {1}</value></data>
+  <data name="ModelRoutingNotice" xml:space="preserve"><value>{1} → {0}</value></data>
+  <data name="FreeModelRoutingNotice" xml:space="preserve"><value>{1} → {0} · free</value></data>
   <data name="ToolDone" xml:space="preserve">
     <value>Done. The model is reading the result…</value>
   </data>
@@ -741,12 +744,12 @@ to work on files with Arni.</value>
   <data name="SpeechNotInstalled" xml:space="preserve"><value>Model is not installed.</value></data>
   <data name="SpeechDownloading" xml:space="preserve"><value>Downloading and verifying the engine and model. This may take a few minutes.</value></data>
   <data name="SpeechReady" xml:space="preserve"><value>Ready. Click Dictate beside the message field.</value></data>
-  <data name="SpeechStart" xml:space="preserve"><value>Dictate</value></data>
+  <data name="SpeechStart" xml:space="preserve"><value>Voice input</value></data>
   <data name="SpeechFinish" xml:space="preserve"><value>Finish recording</value></data>
   <data name="SpeechTip" xml:space="preserve"><value>Record speech and insert recognized text into the message draft</value></data>
   <data name="SpeechInstallFirst" xml:space="preserve"><value>Install Whisper base in Settings → Dictation.</value></data>
   <data name="SpeechRecording" xml:space="preserve"><value>Recording. Click Finish recording to recognize speech. Up to 2 minutes.</value></data>
-  <data name="SpeechRecognizing" xml:space="preserve"><value>Recognizing speech on this computer…</value></data>
+  <data name="SpeechRecognizing" xml:space="preserve"><value>Recognizing speech…</value></data>
   <data name="SpeechInserted" xml:space="preserve"><value>Text added to the draft. Review it before sending.</value></data>
   <data name="SpeechNoWords" xml:space="preserve"><value>No speech detected. Try speaking closer to the microphone.</value></data>
   <data name="SpeechMicrophoneFailed" xml:space="preserve"><value>Could not open the microphone. Check the device and recording permission.</value></data>

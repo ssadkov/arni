@@ -563,7 +563,7 @@ namespace ArniLite.AppTests
             File.WriteAllText(Path.Combine(fixture.ProjectB, "sample.txt"), "test");
             using var client = new HttpClient(new ToolRoundHandler());
             var session = fixture.CreateSession(client);
-            session.SelectedCatalog = new CatalogModel { Id = "local-test" };
+            session.SelectedCatalog = new CatalogModel { Id = "local-test:free" };
             session.Draft = "Прочитай sample.txt";
             var idle = new TaskCompletionSource<bool>();
             session.PropertyChanged += (_, args) =>
@@ -573,6 +573,12 @@ namespace ArniLite.AppTests
             session.SendCommand.Execute(null);
             await WithTimeout(idle.Task);
             Assert.Equal(new[] { "Читаю файл.", "Файл прочитан." }, session.Items.Where(row => row.Title == "Arni").Select(row => row.Body));
+            Assert.Contains(session.Items, row => row.Title == "read_file" && row.DisplayTitle == "Чтение файла · sample.txt");
+            Assert.Equal("local-test:free → Gemini 3.5 Flash Lite · бесплатно", session.ModelRoutingNotice);
+            Assert.Equal("local-test:free", session.SelectedCatalog.Id);
+            Assert.False(session.ShowLoader);
+            session.NewChatCommand.Execute(null);
+            Assert.Empty(session.ModelRoutingNotice);
         });
 
         private static Task OnDispatcher(Func<Task> action)
@@ -721,7 +727,10 @@ namespace ArniLite.AppTests
                 var body = _requests++ == 0
                     ? "{\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":\"Читаю файл.\",\"tool_calls\":[{\"id\":\"read-1\",\"type\":\"function\",\"function\":{\"name\":\"read_file\",\"arguments\":\"{\\\"path\\\":\\\"sample.txt\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}"
                     : "{\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":\"Файл прочитан.\"},\"finish_reason\":\"stop\"}]}";
-                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body, Encoding.UTF8, "application/json") });
+                var response = new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
+                response.Headers.Add("X-Arni-Routed-From", "local-test:free");
+                response.Headers.Add("X-Arni-Served-Model", "gemini-3.5-flash-lite");
+                return Task.FromResult(response);
             }
         }
 

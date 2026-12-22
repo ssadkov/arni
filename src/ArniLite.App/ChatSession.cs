@@ -247,6 +247,7 @@ namespace ArniLite
             if (_account != null) _account = _account.Relocalize();
             NotifyAccount();
             Notify(nameof(ModelStatus));
+            Notify(nameof(ModelRoutingNotice));
             Notify(nameof(ChatTitle));
             Notify(nameof(ProjectName));
             foreach (var model in Models) model.RefreshLocalization();
@@ -421,6 +422,36 @@ namespace ArniLite
 
         public bool HasActivity => !string.IsNullOrEmpty(_lane.Activity);
 
+        public string ModelRoutingNotice
+        {
+            get
+            {
+                if (_lane.RoutedModels.Count == 0)
+                {
+                    return string.Empty;
+                }
+
+                var requestedId = _lane.RoutingRequestedModel;
+                var requested = _catalog.FirstOrDefault(item => item.Id == requestedId);
+                var free = requested?.Free == true || requestedId.EndsWith(":free", StringComparison.OrdinalIgnoreCase);
+                var alternatives = string.Join(", ", _lane.RoutedModels.Select(ModelDisplayName));
+                return StringCatalog.Get(free ? "FreeModelRoutingNotice" : "ModelRoutingNotice", alternatives, ModelDisplayName(requestedId));
+            }
+        }
+
+        private string ModelDisplayName(string model)
+        {
+            var name = _catalog.FirstOrDefault(item => item.Id == model)?.Name;
+            if (!string.IsNullOrWhiteSpace(name))
+            {
+                return name!;
+            }
+
+            return model.StartsWith("gemini-", StringComparison.Ordinal)
+                ? System.Globalization.CultureInfo.InvariantCulture.TextInfo.ToTitleCase(model.Replace('-', ' '))
+                : model;
+        }
+
         private void ApplyModelFilter()
         {
             var currentId = _selectedCatalog == null ? _selectedModel : _selectedCatalog.Id;
@@ -556,7 +587,19 @@ namespace ArniLite
             }
 
             var project = !string.IsNullOrEmpty(lane.Workspace.Root);
-            return await _api.CompleteAsync(token, model, "arni-lite:" + lane.ChatId, messages, withTools, onDelta, cancellationToken, lane.Background ? null : lane.Mcp?.ToOpenAiTools(), lane.Background, project).ConfigureAwait(true);
+            return await _api.CompleteAsync(token, model, "arni-lite:" + lane.ChatId, messages, withTools, onDelta, cancellationToken,
+                lane.Background ? null : lane.Mcp?.ToOpenAiTools(), lane.Background, project,
+                lane.Background ? null : servedModel => Post(() =>
+                {
+                    if (lane.RoutedModels.Contains(servedModel, StringComparer.OrdinalIgnoreCase))
+                    {
+                        return;
+                    }
+
+                    lane.RoutingRequestedModel = model;
+                    lane.RoutedModels.Add(servedModel);
+                    if (lane == _lane) Notify(nameof(ModelRoutingNotice));
+                })).ConfigureAwait(true);
         }
 
         public Task<bool> ApproveAsync(string title, string body, CancellationToken cancellationToken)
@@ -629,6 +672,8 @@ namespace ArniLite
             }
 
             lane.Busy = true;
+            lane.RoutedModels.Clear();
+            if (lane == _lane) Notify(nameof(ModelRoutingNotice));
             if (string.IsNullOrEmpty(lane.ModelId))
             {
                 lane.ModelId = string.IsNullOrEmpty(_selectedModel) ? (_selectedCatalog == null ? string.Empty : _selectedCatalog.Id) : _selectedModel;
@@ -1052,7 +1097,7 @@ namespace ArniLite
                 for (var i = 0; i < message.ToolCalls.Count; i++)
                 {
                     var call = message.ToolCalls[i];
-                    lane.Items.Add(new TranscriptRow(call.Name, call.ArgumentsJson, true));
+                    lane.Items.Add(new TranscriptRow(call.Name, call.ArgumentsJson, true, fileName: TranscriptRow.ToolFileName(call)));
                 }
             }
 
@@ -1756,7 +1801,7 @@ namespace ArniLite
             }
             else
             {
-                lane.Items.Add(new TranscriptRow(call.Name, PresentTool(result.ContentJson), true));
+                lane.Items.Add(new TranscriptRow(call.Name, PresentTool(result.ContentJson), true, fileName: TranscriptRow.ToolFileName(call)));
             }
             if (lane == _lane) RefreshProjectFiles();
             if (lane == _lane) TextGrew?.Invoke();
@@ -1804,7 +1849,8 @@ namespace ArniLite
 
             public async Task<ToolExecution> ExecuteAsync(string turnId, int round, ToolCallRecord call, CancellationToken cancellationToken)
             {
-                _session.Post(() => _session.SetActivity(_lane, StringCatalog.Get("ToolRunning", call.Name), true));
+                var action = TranscriptRow.ActionTitle(call.Name, TranscriptRow.ToolFileName(call));
+                _session.Post(() => _session.SetActivity(_lane, StringCatalog.Get("ToolRunning", action), true));
                 var result = await _inner.ExecuteAsync(turnId, round, call, cancellationToken).ConfigureAwait(false);
                 _session.Post(() => _session.ShowTool(_lane, call, result));
                 return result;
@@ -1849,17 +1895,52 @@ namespace ArniLite
         private bool _copied;
         private DispatcherTimer _copiedTimer;
 
-        public TranscriptRow(string title, string body, bool code, string copyText = null)
+        public TranscriptRow(string title, string body, bool code, string copyText = null, string fileName = "")
         {
             Title = title ?? string.Empty;
+            _fileName = fileName;
             _body = body ?? string.Empty;
             IsCode = code;
             _copyText = copyText;
             CopyCommand = new RelayCommand(Copy);
         }
 
+        private readonly string _fileName;
         public string Title { get; }
-        public string DisplayTitle => Title switch
+        public string DisplayTitle => ActionTitle(Title, _fileName);
+
+        internal static string ActionTitle(string title, string fileName)
+        {
+            var label = LocalizedTitle(title);
+            return fileName.Length == 0 ? label : StringCatalog.Get("ToolWithFile", label, fileName);
+        }
+
+        internal static string ToolFileName(ToolCallRecord call)
+        {
+            var key = call.Name switch
+            {
+                "read_file" or "read_pdf" or "propose_file_change" => "path",
+                "generate_image" => "save_path",
+                _ => string.Empty,
+            };
+            if (key.Length == 0 || string.IsNullOrWhiteSpace(call.ArgumentsJson))
+            {
+                return string.Empty;
+            }
+
+            try
+            {
+                var value = JObject.Parse(call.ArgumentsJson)[key];
+                var path = value?.Type == JTokenType.String ? (string)value ?? string.Empty : string.Empty;
+                return path.Substring(path.LastIndexOfAny(new[] { '/', '\\' }) + 1);
+            }
+            catch (Newtonsoft.Json.JsonException)
+            {
+                return string.Empty;
+            }
+        }
+
+        private static string LocalizedTitle(string title) => title switch
         {
             "search_text" => StringCatalog.Get("SearchProject"),
             "read_skill" => StringCatalog.Get("ReadSkill"),
@@ -1883,7 +1964,7 @@ namespace ArniLite
             "Проект недоступен" => StringCatalog.Get("ProjectUnavailable"),
             "Файлы недоступны" => StringCatalog.Get("FilesUnavailable"),
             "Нет доступа к файлам" => StringCatalog.Get("NoFileAccess"),
-            _ => Title,
+            _ => title,
         };
         public void RefreshLocalization()
         {

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Text;
@@ -200,7 +201,7 @@ namespace ArniLite.Api
             return text.ToString();
         }
 
-        public async Task<ModelTurn> CompleteAsync(string token, string model, string chatId, IList<ChatMessage> messages, bool withTools, Action<string> onDelta, CancellationToken cancellationToken, JArray extraTools = null, bool backgroundTools = false, bool allowProjectTools = true)
+        public async Task<ModelTurn> CompleteAsync(string token, string model, string chatId, IList<ChatMessage> messages, bool withTools, Action<string> onDelta, CancellationToken cancellationToken, JArray extraTools = null, bool backgroundTools = false, bool allowProjectTools = true, Action<string>? onModelRouted = null)
         {
             var payload = new JObject
             {
@@ -233,6 +234,17 @@ namespace ArniLite.Api
             {
                 var errorBody = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
                 throw new ApiCallException((int)response.StatusCode, ApiErrorText.FromBody(errorBody, (int)response.StatusCode));
+            }
+
+            if (onModelRouted != null
+                && response.Headers.TryGetValues("X-Arni-Routed-From", out _)
+                && response.Headers.TryGetValues("X-Arni-Served-Model", out var servedModels))
+            {
+                var servedModel = servedModels.FirstOrDefault();
+                if (!string.IsNullOrWhiteSpace(servedModel) && !string.Equals(model, servedModel, StringComparison.OrdinalIgnoreCase))
+                {
+                    onModelRouted(servedModel!);
+                }
             }
 
             var media = response.Content.Headers.ContentType?.MediaType ?? string.Empty;

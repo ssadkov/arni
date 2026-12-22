@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Threading;
 
 namespace ArniLite.Windows
 {
@@ -43,6 +44,8 @@ namespace ArniLite.Windows
         private bool _stopping;
         private bool _limitSignaled;
         private int _loudSamples;
+        private int _level;
+        public int Level => Volatile.Read(ref _level);
         public event EventHandler? LimitReached;
         public MicrophoneRecorder() { _callback = OnWave; }
 
@@ -63,6 +66,7 @@ namespace ArniLite.Windows
             try
             {
                 _pcm.SetLength(0); _loudSamples = 0; _limitSignaled = false;
+                Volatile.Write(ref _level, 0);
                 for (var i = 0; i < 4; i++)
                 {
                     var buffer = Marshal.AllocHGlobal(3200); _buffers.Add(buffer);
@@ -89,8 +93,16 @@ namespace ArniLite.Windows
                 var bytes = new byte[count];
                 Marshal.Copy(header.Data, bytes, 0, count);
                 _pcm.Write(bytes, 0, count);
+                long sumOfSquares = 0;
                 for (var i = 0; i + 1 < bytes.Length; i += 2)
-                    if (Math.Abs((int)(short)(bytes[i] | bytes[i + 1] << 8)) > 500) _loudSamples++;
+                {
+                    var sample = (short)(bytes[i] | bytes[i + 1] << 8);
+                    sumOfSquares += (long)sample * sample;
+                    if (Math.Abs((int)sample) > 500) _loudSamples++;
+                }
+                var sampleCount = bytes.Length / 2;
+                var rms = sampleCount == 0 ? 0 : Math.Sqrt((double)sumOfSquares / sampleCount);
+                Volatile.Write(ref _level, rms >= 3200 ? 4 : rms >= 1600 ? 3 : rms >= 650 ? 2 : rms >= 200 ? 1 : 0);
                 if (_pcm.Length >= MaximumSeconds * 32000)
                 {
                     if (!_limitSignaled) { _limitSignaled = true; reached = true; }

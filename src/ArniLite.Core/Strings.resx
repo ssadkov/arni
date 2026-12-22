@@ -507,8 +507,11 @@
     <value>Папка проекта для режима «Агент»</value>
   </data>
   <data name="ToolRunning" xml:space="preserve">
-    <value>Выполняю {0}…</value>
+    <value>{0}…</value>
   </data>
+  <data name="ToolWithFile" xml:space="preserve"><value>{0} · {1}</value></data>
+  <data name="ModelRoutingNotice" xml:space="preserve"><value>{1} → {0}</value></data>
+  <data name="FreeModelRoutingNotice" xml:space="preserve"><value>{1} → {0} · бесплатно</value></data>
   <data name="ToolDone" xml:space="preserve">
     <value>Готово, модель читает результат…</value>
   </data>
@@ -741,12 +744,12 @@
   <data name="SpeechNotInstalled" xml:space="preserve"><value>Модель не установлена.</value></data>
   <data name="SpeechDownloading" xml:space="preserve"><value>Скачиваем и проверяем движок и модель. Это может занять несколько минут.</value></data>
   <data name="SpeechReady" xml:space="preserve"><value>Готово. Нажмите «Диктовка» рядом с полем сообщения.</value></data>
-  <data name="SpeechStart" xml:space="preserve"><value>Диктовка</value></data>
+  <data name="SpeechStart" xml:space="preserve"><value>Голосовой ввод</value></data>
   <data name="SpeechFinish" xml:space="preserve"><value>Завершить запись</value></data>
   <data name="SpeechTip" xml:space="preserve"><value>Записать речь и вставить распознанный текст в черновик сообщения</value></data>
   <data name="SpeechInstallFirst" xml:space="preserve"><value>Установите Whisper base в настройках → Диктовка.</value></data>
   <data name="SpeechRecording" xml:space="preserve"><value>Запись идёт. Нажмите «Завершить запись», чтобы распознать речь. До 2 минут.</value></data>
-  <data name="SpeechRecognizing" xml:space="preserve"><value>Распознаём речь на компьютере…</value></data>
+  <data name="SpeechRecognizing" xml:space="preserve"><value>Распознаю речь…</value></data>
   <data name="SpeechInserted" xml:space="preserve"><value>Текст добавлен в черновик. Проверьте его перед отправкой.</value></data>
   <data name="SpeechNoWords" xml:space="preserve"><value>Речь не обнаружена. Попробуйте говорить ближе к микрофону.</value></data>
   <data name="SpeechMicrophoneFailed" xml:space="preserve"><value>Не удалось открыть микрофон. Проверьте устройство и разрешение на запись.</value></data>
