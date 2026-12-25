@@ -132,10 +132,10 @@ namespace ArniLite.UnitTests
             {
                 File.WriteAllText(path, "{\"Language\":\"en\",\"WrapText\":true}");
                 var store = new PreferencesStore(path);
-                Assert.True(store.Value.CheckUpdatesAutomatically); Assert.False(store.Value.PreviewUpdates); Assert.Equal("ru", store.Value.DictationLanguage);
-                store.Value.CheckUpdatesAutomatically = false; store.Value.PreviewUpdates = true; store.Value.DictationLanguage = "kk"; store.Value.MicrophoneId = 2;
+                Assert.True(store.Value.CheckUpdatesAutomatically); Assert.False(store.Value.PreviewUpdates); Assert.Equal("ru", store.Value.DictationLanguage); Assert.Equal(248, store.Value.NavigationWidth);
+                store.Value.CheckUpdatesAutomatically = false; store.Value.PreviewUpdates = true; store.Value.DictationLanguage = "kk"; store.Value.MicrophoneId = 2; store.Value.NavigationWidth = 320;
                 store.Save(); var restored = new PreferencesStore(path);
-                Assert.False(restored.Value.CheckUpdatesAutomatically); Assert.True(restored.Value.PreviewUpdates); Assert.Equal("kk", restored.Value.DictationLanguage); Assert.Equal(2, restored.Value.MicrophoneId);
+                Assert.False(restored.Value.CheckUpdatesAutomatically); Assert.True(restored.Value.PreviewUpdates); Assert.Equal("kk", restored.Value.DictationLanguage); Assert.Equal(2, restored.Value.MicrophoneId); Assert.Equal(320, restored.Value.NavigationWidth);
             }
             finally { File.Delete(path); }
         }

@@ -239,6 +239,13 @@
             <TextBlock Text="{Binding Title}" Margin="18,0,0,0" FontSize="13" TextTrimming="CharacterEllipsis" />
         </DockPanel>
     </DataTemplate>
+    <DataTemplate x:Key="ShowMoreEntry">
+        <Button Style="{StaticResource QuietButton}" Padding="18,3" HorizontalContentAlignment="Left"
+                Command="{Binding DataContext.Chat.ShowMoreChatsCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                CommandParameter="{Binding}" Foreground="#526849" FontSize="12">
+            <TextBlock Text="{Binding Title}" TextDecorations="Underline" />
+        </Button>
+    </DataTemplate>
     <DataTemplate x:Key="ProjectEntry">
         <DockPanel>
             <Button DockPanel.Dock="Right" Content="+" Padding="6,2" FontSize="17" Style="{StaticResource QuietButton}" ToolTip="{local:Loc NewProjectChat}" AutomationProperties.Name="{local:Loc NewProjectChat}" Command="{Binding DataContext.Chat.NewProjectChatCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding ProjectPath}" />

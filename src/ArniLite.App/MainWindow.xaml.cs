@@ -2,6 +2,7 @@ using System.Collections.Specialized;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using ArniLite.Windows;
@@ -19,6 +20,9 @@ namespace ArniLite
         private bool _scrollingToEnd;
         private bool _navigationVisible = true;
         private bool _inspectorVisible;
+        private double _navigationWidth = NavigationLayout.DefaultWidth;
+        private bool _applyingPanels;
+        private bool _resizingNavigation;
         private bool _exit;
         private bool _balloonShown;
         private bool _ownTrayIcon;
@@ -51,6 +55,7 @@ namespace ArniLite
             {
             }
             _model = new MainViewModel(os, preferences);
+            _navigationWidth = NavigationLayout.Preferred(_model.Preferences.Store.Value.NavigationWidth);
             DataContext = _model;
             _model.Chat.PropertyChanged += (_, args) =>
             {
@@ -241,6 +246,55 @@ namespace ArniLite
             }
         }
 
+        private void Chats_OnRightDown(object sender, MouseButtonEventArgs e)
+        {
+            var item = FindChatItem(e.OriginalSource as DependencyObject);
+            if (item != null) item.IsSelected = true;
+        }
+
+        private void ChatMenu_OnOpened(object sender, RoutedEventArgs e)
+        {
+            var menu = sender as ContextMenu;
+            var entry = (menu?.PlacementTarget as ListBox)?.SelectedItem as SideEntry
+                ?? FindChatItem(Mouse.DirectlyOver as DependencyObject)?.DataContext as SideEntry;
+            if (menu == null) return;
+            menu.Tag = entry;
+            menu.IsEnabled = entry != null && (entry.CanArchive || entry.CanRename) && _model.Chat.CanNavigate;
+            foreach (var item in menu.Items)
+            {
+                var menuItem = item as MenuItem;
+                if (menuItem == null) continue;
+                if (Equals(menuItem.Header, StringCatalog.Get("Rename"))) menuItem.Visibility = entry != null && entry.CanRename ? Visibility.Visible : Visibility.Collapsed;
+                if (Equals(menuItem.Header, StringCatalog.Get("Archive"))) menuItem.Visibility = entry != null && entry.CanArchive ? Visibility.Visible : Visibility.Collapsed;
+            }
+        }
+
+        private void Rename_OnClick(object sender, RoutedEventArgs e)
+        {
+            var entry = ((sender as MenuItem)?.Parent as ContextMenu)?.Tag as SideEntry
+                ?? FindChatItem(Mouse.DirectlyOver as DependencyObject)?.DataContext as SideEntry;
+            if (entry != null) _model.Chat.RenameCommand.Execute(entry);
+        }
+
+        private void Archive_OnClick(object sender, RoutedEventArgs e)
+        {
+            var entry = ((sender as MenuItem)?.Parent as ContextMenu)?.Tag as SideEntry
+                ?? FindChatItem(Mouse.DirectlyOver as DependencyObject)?.DataContext as SideEntry;
+            if (entry != null) _model.Chat.ArchiveCommand.Execute(entry);
+        }
+
+        private static ListBoxItem? FindChatItem(DependencyObject? source)
+        {
+            while (source != null && source is not ListBoxItem)
+            {
+                source = source is Visual || source is System.Windows.Media.Media3D.Visual3D
+                    ? VisualTreeHelper.GetParent(source)
+                    : LogicalTreeHelper.GetParent(source);
+            }
+
+            return source as ListBoxItem;
+        }
+
         private void AccountBilling_OnClick(object sender, RoutedEventArgs e)
         {
             var section = (sender as Button)?.Tag as string ?? "topup";
@@ -375,7 +429,32 @@ namespace ArniLite
 
         private void Window_OnSizeChanged(object sender, SizeChangedEventArgs e)
         {
-            if (NavigationColumn != null && InspectorColumn != null && PanelSplitter != null) UpdatePanels();
+            if (_resizingNavigation) return;
+            if (NavigationColumn != null && InspectorColumn != null && PanelSplitter != null && NavigationSplitter != null) UpdatePanels();
+        }
+
+        private void NavigationSplitter_OnDragStarted(object sender, DragStartedEventArgs e)
+        {
+            _resizingNavigation = true;
+        }
+
+        private void NavigationSplitter_OnDragCompleted(object sender, DragCompletedEventArgs e)
+        {
+            _resizingNavigation = false;
+            if (e.Canceled || NavigationColumn == null || Navigation.Visibility != Visibility.Visible) return;
+            _navigationWidth = NavigationLayout.Clamp(NavigationColumnWidth(), ActualWidth, InspectorWidth());
+            SaveNavigationWidth();
+            UpdatePanels();
+        }
+
+        private double NavigationColumnWidth()
+        {
+            if (NavigationColumn.Width.IsAbsolute && NavigationColumn.Width.Value > 0)
+            {
+                return NavigationColumn.Width.Value;
+            }
+
+            return NavigationColumn.ActualWidth;
         }
 
         private void NewChat_OnClick(object sender, RoutedEventArgs e)
@@ -383,16 +462,58 @@ namespace ArniLite
             Dispatcher.BeginInvoke(DispatcherPriority.Input, new System.Action(() => Draft.Focus()));
         }
 
+        private double InspectorWidth()
+        {
+            return _inspectorVisible ? (ActualWidth >= 1120 ? 340 : 300) : 0;
+        }
+
+        private void SaveNavigationWidth()
+        {
+            if (System.Math.Abs(_model.Preferences.Store.Value.NavigationWidth - _navigationWidth) < 0.5) return;
+            _model.Preferences.Store.Value.NavigationWidth = _navigationWidth;
+            try { _model.Preferences.Store.Save(); }
+            catch (System.Exception ex) when (ex is System.IO.IOException || ex is System.UnauthorizedAccessException)
+            {
+                DiagnosticLog.Current.Write("preferences_save_failed", exception: ex);
+            }
+        }
+
         private void UpdatePanels()
         {
-            var showNavigation = _navigationVisible && (!_inspectorVisible || ActualWidth >= 1120);
-            NavigationColumn.Width = new GridLength(showNavigation ? 248 : 0);
-            Navigation.Visibility = showNavigation ? Visibility.Visible : Visibility.Collapsed;
-            InspectorColumn.Width = new GridLength(_inspectorVisible ? (ActualWidth >= 1120 ? 340 : 300) : 0);
-            Inspector.Visibility = _inspectorVisible ? Visibility.Visible : Visibility.Collapsed;
-            if (!_inspectorVisible) PreviewPlayer.Release();
-            PanelSplitter.Visibility = Inspector.Visibility;
-            FilesButton.Background = _inspectorVisible ? new SolidColorBrush(Color.FromRgb(0xE7, 0xED, 0xE0)) : Brushes.Transparent;
+            if (_applyingPanels) return;
+            _applyingPanels = true;
+            try
+            {
+                var inspectorWidth = InspectorWidth();
+                var showNavigation = _navigationVisible && (!_inspectorVisible || ActualWidth >= 1120);
+                if (showNavigation)
+                {
+                    NavigationLayout.GetBounds(ActualWidth, inspectorWidth, out var minWidth, out var maxWidth);
+                    NavigationColumn.MinWidth = minWidth;
+                    NavigationColumn.MaxWidth = maxWidth;
+                    NavigationColumn.Width = new GridLength(NavigationLayout.Clamp(_navigationWidth, ActualWidth, inspectorWidth));
+                    Navigation.Visibility = Visibility.Visible;
+                    NavigationSplitter.Visibility = Visibility.Visible;
+                }
+                else
+                {
+                    NavigationColumn.MinWidth = 0;
+                    NavigationColumn.MaxWidth = double.PositiveInfinity;
+                    NavigationColumn.Width = new GridLength(0);
+                    Navigation.Visibility = Visibility.Collapsed;
+                    NavigationSplitter.Visibility = Visibility.Collapsed;
+                }
+
+                InspectorColumn.Width = new GridLength(inspectorWidth);
+                Inspector.Visibility = _inspectorVisible ? Visibility.Visible : Visibility.Collapsed;
+                if (!_inspectorVisible) PreviewPlayer.Release();
+                PanelSplitter.Visibility = Inspector.Visibility;
+                FilesButton.Background = _inspectorVisible ? new SolidColorBrush(Color.FromRgb(0xE7, 0xED, 0xE0)) : Brushes.Transparent;
+            }
+            finally
+            {
+                _applyingPanels = false;
+            }
         }
 
         private void Window_OnPreviewKeyDown(object sender, KeyEventArgs e)

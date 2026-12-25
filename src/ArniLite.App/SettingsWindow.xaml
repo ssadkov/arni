@@ -47,6 +47,27 @@
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
+            <TabItem Header="{local:Loc Archive}">
+                <DockPanel Margin="20">
+                    <TextBlock DockPanel.Dock="Top" Text="{local:Loc ArchiveHint}" TextWrapping="Wrap" Foreground="#6B7465" Margin="0,0,0,12" />
+                    <TextBlock DockPanel.Dock="Top" Text="{local:Loc ArchiveEmpty}" Foreground="#6B7465"
+                               Visibility="{Binding Chat.HasArchivedItems, Converter={StaticResource BoolVis}, ConverterParameter=invert}" />
+                    <ListBox ItemsSource="{Binding Chat.ArchivedItems}" BorderThickness="0" Background="Transparent" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <DockPanel Margin="0,0,0,8">
+                                    <Button DockPanel.Dock="Right" Content="{local:Loc Restore}" Command="{Binding DataContext.Chat.RestoreArchiveCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                            CommandParameter="{Binding}" Style="{StaticResource QuietButton}" Margin="8,0,0,0" />
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding Subtitle, Mode=OneWay}" FontSize="12" Foreground="#6B7465" TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </DockPanel>
+            </TabItem>
             <TabItem Header="{local:Loc Mcp}">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel Margin="20">

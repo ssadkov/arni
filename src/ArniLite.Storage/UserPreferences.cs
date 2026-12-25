@@ -18,6 +18,7 @@ namespace ArniLite.Storage
         public string DictationLanguage { get; set; } = "ru";
         public int MicrophoneId { get; set; } = -1;
         public string McpUrl { get; set; } = string.Empty;
+        public double NavigationWidth { get; set; } = NavigationLayout.DefaultWidth;
         public List<McpServerRecord> McpServers { get; set; } = new List<McpServerRecord>();
         [JsonIgnore]
         public string LegacySecretId { get; set; } = string.Empty;

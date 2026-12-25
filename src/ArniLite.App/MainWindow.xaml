@@ -2,7 +2,7 @@
     <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:local="clr-namespace:ArniLite" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="ArniLite.MainWindow" Title="Arni" Width="1180" Height="720" MinWidth="840" MinHeight="540" WindowStartupLocation="CenterScreen" Background="#FAFAF8" FontFamily="Segoe UI" FontSize="14" Foreground="#242824" UseLayoutRounding="True" SnapsToDevicePixels="True" SizeChanged="Window_OnSizeChanged" PreviewKeyDown="Window_OnPreviewKeyDown" PreviewMouseDown="Window_OnPreviewMouseDown">
     <Grid>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition x:Name="NavigationColumn" Width="248" />
+            <ColumnDefinition x:Name="NavigationColumn" Width="248" MinWidth="84" MaxWidth="590" />
             <ColumnDefinition Width="*" MinWidth="340" />
             <ColumnDefinition x:Name="InspectorColumn" Width="0" MaxWidth="560" />
         </Grid.ColumnDefinitions>
@@ -29,6 +29,10 @@
                             </TextBlock>
                         </Grid>
                     </Border>
+                    <DockPanel Margin="4,8,4,0">
+                        <RadioButton Content="{local:Loc SortByRecent}" GroupName="ProjectSort" IsChecked="{Binding Chat.SortByRecent}" Margin="0,0,10,0" FontSize="12" Foreground="#616B5E" VerticalAlignment="Center" />
+                        <RadioButton Content="{local:Loc SortByName}" GroupName="ProjectSort" IsChecked="{Binding Chat.SortByName}" FontSize="12" Foreground="#616B5E" VerticalAlignment="Center" />
+                    </DockPanel>
                 </StackPanel>
                 <StackPanel DockPanel.Dock="Bottom">
                     <Button Content="{local:Loc AddProjectEllipsis}" Margin="0,14,0,12" HorizontalContentAlignment="Left" Style="{StaticResource QuietButton}" Command="{Binding Chat.ChooseFolderCommand}" />
@@ -37,7 +41,13 @@
                     <Button Content="{local:Loc SignIn}" Margin="0,10,0,0" Command="{Binding SignInCommand}" Visibility="{Binding IsSignedIn, Converter={StaticResource BoolVis}, ConverterParameter=invert}" />
                     <Button Margin="0,10,0,0" Content="{local:Loc Settings}" Style="{StaticResource QuietButton}" HorizontalContentAlignment="Left" Click="Settings_OnClick" />
                 </StackPanel>
-                <ListBox ItemsSource="{Binding Chat.ChatRows}" SelectedItem="{Binding Chat.SelectedEntry, Mode=TwoWay}" BorderThickness="0" Background="Transparent" ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingStackPanel.IsVirtualizing="True" VirtualizingStackPanel.VirtualizationMode="Recycling" ItemContainerStyle="{StaticResource NavigationItem}" IsEnabled="{Binding Chat.CanNavigate}" AutomationProperties.Name="{local:Loc ProjectsAndChats}" PreviewMouseLeftButtonUp="Chats_OnClick">
+                <ListBox ItemsSource="{Binding Chat.ChatRows}" SelectedItem="{Binding Chat.SelectedEntry, Mode=TwoWay}" BorderThickness="0" Background="Transparent" ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingStackPanel.IsVirtualizing="True" VirtualizingStackPanel.VirtualizationMode="Recycling" ItemContainerStyle="{StaticResource NavigationItem}" IsEnabled="{Binding Chat.CanNavigate}" AutomationProperties.Name="{local:Loc ProjectsAndChats}" PreviewMouseLeftButtonUp="Chats_OnClick" PreviewMouseRightButtonDown="Chats_OnRightDown">
+                    <ListBox.ContextMenu>
+                        <ContextMenu Opened="ChatMenu_OnOpened">
+                            <MenuItem Header="{local:Loc Rename}" Click="Rename_OnClick" />
+                            <MenuItem Header="{local:Loc Archive}" Click="Archive_OnClick" />
+                        </ContextMenu>
+                    </ListBox.ContextMenu>
                     <ListBox.ItemTemplate>
                         <DataTemplate>
                             <ContentControl Content="{Binding}" HorizontalContentAlignment="Stretch">
@@ -47,6 +57,9 @@
                                         <Style.Triggers>
                                             <DataTrigger Binding="{Binding IsHeader}" Value="True">
                                                 <Setter Property="ContentTemplate" Value="{StaticResource ProjectEntry}" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding IsShowMore}" Value="True">
+                                                <Setter Property="ContentTemplate" Value="{StaticResource ShowMoreEntry}" />
                                             </DataTrigger>
                                         </Style.Triggers>
                                     </Style>
@@ -714,6 +727,7 @@
                 </Grid>
             </DockPanel>
         </Border>
+        <GridSplitter x:Name="NavigationSplitter" Grid.Column="0" Width="5" HorizontalAlignment="Right" ResizeDirection="Columns" ResizeBehavior="CurrentAndNext" ShowsPreview="False" Background="Transparent" DragStarted="NavigationSplitter_OnDragStarted" DragCompleted="NavigationSplitter_OnDragCompleted" ToolTip="{local:Loc ResizeNavigation}" />
         <GridSplitter x:Name="PanelSplitter" Grid.Column="1" Width="5" HorizontalAlignment="Right" ResizeDirection="Columns" ResizeBehavior="CurrentAndNext" ShowsPreview="True" Background="Transparent" Visibility="Collapsed" ToolTip="{local:Loc ResizeFiles}" />
     </Grid>
 </Window>

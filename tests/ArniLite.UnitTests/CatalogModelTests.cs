@@ -14,5 +14,16 @@ namespace ArniLite.UnitTests
             Assert.Equal("Bedrock", CatalogModel.ProviderLabel("bedrock"));
             Assert.Equal("OpenRouter", CatalogModel.ProviderLabel("openrouter"));
         }
+
+        [Fact]
+        public void DisplayOmitsTheProviderAndKeepsTheModelName()
+        {
+            var model = new CatalogModel { Name = "Claude Sonnet", Provider = "Amazon", Free = true };
+            Assert.Equal("Claude Sonnet · бесплатно", model.Display);
+            Assert.DoesNotContain("Amazon", model.Display);
+            model.HasBonus = true;
+            Assert.StartsWith("Claude Sonnet · ", model.Display);
+            Assert.DoesNotContain("Amazon", model.Display);
+        }
     }
 }

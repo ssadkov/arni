@@ -350,6 +350,9 @@ to work on files with Arni.</value>
   <data name="BackToFiles" xml:space="preserve">
     <value>Back to files</value>
   </data>
+  <data name="ResizeNavigation" xml:space="preserve">
+    <value>Resize the projects panel</value>
+  </data>
   <data name="ResizeFiles" xml:space="preserve">
     <value>Resize file panel</value>
   </data>
@@ -634,6 +637,45 @@ to work on files with Arni.</value>
   </data>
   <data name="General" xml:space="preserve">
     <value>General</value>
+  </data>
+  <data name="Archive" xml:space="preserve">
+    <value>Archive</value>
+  </data>
+  <data name="Rename" xml:space="preserve">
+    <value>Rename</value>
+  </data>
+  <data name="RenameHint" xml:space="preserve">
+    <value>New name</value>
+  </data>
+  <data name="RenameChatHint" xml:space="preserve">
+    <value>Chat name</value>
+  </data>
+  <data name="RenameProjectHint" xml:space="preserve">
+    <value>Project name. The folder on disk stays the same.</value>
+  </data>
+  <data name="ShowMoreChats" xml:space="preserve">
+    <value>Show more…</value>
+  </data>
+  <data name="SortByRecent" xml:space="preserve">
+    <value>Recent first</value>
+  </data>
+  <data name="SortByName" xml:space="preserve">
+    <value>Alphabetical</value>
+  </data>
+  <data name="ArchiveHint" xml:space="preserve">
+    <value>Archived chats and projects stay hidden from the list. History and the project folder remain. Restore them here.</value>
+  </data>
+  <data name="ArchiveEmpty" xml:space="preserve">
+    <value>The archive is empty.</value>
+  </data>
+  <data name="Restore" xml:space="preserve">
+    <value>Restore</value>
+  </data>
+  <data name="ArchivedChat" xml:space="preserve">
+    <value>Chat</value>
+  </data>
+  <data name="ArchivedProject" xml:space="preserve">
+    <value>Project</value>
   </data>
   <data name="Language" xml:space="preserve">
     <value>Interface language</value>

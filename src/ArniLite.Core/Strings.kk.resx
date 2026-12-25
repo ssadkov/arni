@@ -350,6 +350,9 @@
   <data name="BackToFiles" xml:space="preserve">
     <value>Файлдар тізіміне оралу</value>
   </data>
+  <data name="ResizeNavigation" xml:space="preserve">
+    <value>Жобалар тақтасының енін өзгерту</value>
+  </data>
   <data name="ResizeFiles" xml:space="preserve">
     <value>Файлдар тақтасының енін өзгерту</value>
   </data>
@@ -634,6 +637,45 @@
   </data>
   <data name="General" xml:space="preserve">
     <value>Жалпы</value>
+  </data>
+  <data name="Archive" xml:space="preserve">
+    <value>Мұрағат</value>
+  </data>
+  <data name="Rename" xml:space="preserve">
+    <value>Атын өзгерту</value>
+  </data>
+  <data name="RenameHint" xml:space="preserve">
+    <value>Жаңа атау</value>
+  </data>
+  <data name="RenameChatHint" xml:space="preserve">
+    <value>Чат атауы</value>
+  </data>
+  <data name="RenameProjectHint" xml:space="preserve">
+    <value>Жоба атауы. Дискідегі қалта өзгермейді.</value>
+  </data>
+  <data name="ShowMoreChats" xml:space="preserve">
+    <value>Тағы көрсету…</value>
+  </data>
+  <data name="SortByRecent" xml:space="preserve">
+    <value>Алдымен жаңалары</value>
+  </data>
+  <data name="SortByName" xml:space="preserve">
+    <value>Әліпби бойынша</value>
+  </data>
+  <data name="ArchiveHint" xml:space="preserve">
+    <value>Мұрағаттағы чаттар мен жобалар тізімнен жасырылады. Тарих пен жоба қалтасы сақталады. Оларды осы жерден қайтаруға болады.</value>
+  </data>
+  <data name="ArchiveEmpty" xml:space="preserve">
+    <value>Мұрағат әзірге бос.</value>
+  </data>
+  <data name="Restore" xml:space="preserve">
+    <value>Қайтару</value>
+  </data>
+  <data name="ArchivedChat" xml:space="preserve">
+    <value>Чат</value>
+  </data>
+  <data name="ArchivedProject" xml:space="preserve">
+    <value>Жоба</value>
   </data>
   <data name="Language" xml:space="preserve">
     <value>Интерфейс тілі</value>

@@ -1,0 +1,18 @@
+<Window x:Class="ArniLite.RenameWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:ArniLite"
+        Title="{local:Loc Rename}" Width="420" MinWidth="280" SizeToContent="Height" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner" Background="#FAFAF8" FontFamily="Segoe UI" FontSize="14"
+        ShowInTaskbar="False" UseLayoutRounding="True" SnapsToDevicePixels="True">
+    <DockPanel Margin="18">
+        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+            <Button Content="{local:Loc Cancel}" MinWidth="90" Margin="0,0,8,0" IsCancel="True" Click="Cancel_OnClick" />
+            <Button Content="{local:Loc Rename}" MinWidth="90" IsDefault="True" Style="{StaticResource PrimaryButton}" Click="Save_OnClick" />
+        </StackPanel>
+        <StackPanel>
+            <TextBlock x:Name="HintText" Text="{local:Loc RenameHint}" Foreground="#6B7465" Margin="0,0,0,8" TextWrapping="Wrap" />
+            <TextBox x:Name="NameBox" Padding="8,6" MinHeight="32" MaxLength="80" VerticalContentAlignment="Center" />
+        </StackPanel>
+    </DockPanel>
+</Window>

@@ -23,9 +23,10 @@ namespace ArniLite
             RefreshLog();
             model.Dictation.RefreshDevices();
             AboutReadmeBox.Text = AboutReadme.Offline(AppDirectory());
-            // Tab order: General, MCP, Dictation, Updates, About, Diagnostics.
-            if (updates) SettingsTabs.SelectedIndex = 3;
-            else if (speech) SettingsTabs.SelectedIndex = 2;
+            model.Chat.RefreshArchive();
+            // Tab order: General, Archive, MCP, Dictation, Updates, About, Diagnostics.
+            if (updates) SettingsTabs.SelectedIndex = 4;
+            else if (speech) SettingsTabs.SelectedIndex = 3;
             StringCatalog.LanguageChanged += LanguageChanged;
             Closed += (_, _) =>
             {
@@ -66,6 +67,7 @@ namespace ArniLite
         private void LanguageChanged(object? sender, EventArgs e)
         {
             AboutEnvironment.Text = AppVersion.EnvironmentSummary;
+            if (DataContext is MainViewModel model) model.Chat.RefreshArchive();
             if (_exportStatusKey.Length > 0) ExportStatus.Text = StringCatalog.Get(_exportStatusKey);
             if (_logStatusKey.Length > 0) LogText.Text = StringCatalog.Get(_logStatusKey);
         }

@@ -350,6 +350,9 @@
   <data name="BackToFiles" xml:space="preserve">
     <value>К списку файлов</value>
   </data>
+  <data name="ResizeNavigation" xml:space="preserve">
+    <value>Изменить ширину панели проектов</value>
+  </data>
   <data name="ResizeFiles" xml:space="preserve">
     <value>Изменить ширину панели файлов</value>
   </data>
@@ -634,6 +637,45 @@
   </data>
   <data name="General" xml:space="preserve">
     <value>Общие</value>
+  </data>
+  <data name="Archive" xml:space="preserve">
+    <value>Архив</value>
+  </data>
+  <data name="Rename" xml:space="preserve">
+    <value>Переименовать</value>
+  </data>
+  <data name="RenameHint" xml:space="preserve">
+    <value>Новое название</value>
+  </data>
+  <data name="RenameChatHint" xml:space="preserve">
+    <value>Название чата</value>
+  </data>
+  <data name="RenameProjectHint" xml:space="preserve">
+    <value>Название проекта. Папка на диске не меняется.</value>
+  </data>
+  <data name="ShowMoreChats" xml:space="preserve">
+    <value>Показать ещё…</value>
+  </data>
+  <data name="SortByRecent" xml:space="preserve">
+    <value>Сначала свежие</value>
+  </data>
+  <data name="SortByName" xml:space="preserve">
+    <value>По алфавиту</value>
+  </data>
+  <data name="ArchiveHint" xml:space="preserve">
+    <value>Архивные чаты и проекты скрыты из списка. История и папка проекта сохраняются. Здесь их можно вернуть.</value>
+  </data>
+  <data name="ArchiveEmpty" xml:space="preserve">
+    <value>В архиве пока ничего нет.</value>
+  </data>
+  <data name="Restore" xml:space="preserve">
+    <value>Вернуть</value>
+  </data>
+  <data name="ArchivedChat" xml:space="preserve">
+    <value>Чат</value>
+  </data>
+  <data name="ArchivedProject" xml:space="preserve">
+    <value>Проект</value>
   </data>
   <data name="Language" xml:space="preserve">
     <value>Язык интерфейса</value>

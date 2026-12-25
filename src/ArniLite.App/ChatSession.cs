@@ -26,13 +26,18 @@ namespace ArniLite
         private readonly IProcessRunner _processes;
         private readonly JsonlJournal _journal;
         private readonly ChatHistory _historyStore;
+        private readonly ChatArchive _archive;
+        private readonly SidebarStore _sidebar;
         private readonly Dictionary<string, ChatLane> _lanes = new Dictionary<string, ChatLane>(StringComparer.OrdinalIgnoreCase);
         private readonly object _folderFile = new object();
         private readonly SynchronizationContext _ui;
         private readonly string _dataDirectory;
         private readonly Func<string, string?> _selectProjectFolder;
+        private readonly Func<string, string, string?> _promptRename;
         private readonly DiagnosticLog _diagnostics;
         private readonly HashSet<string> _collapsedProjects = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        private readonly HashSet<string> _expandedChatGroups = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        private const int PreviewChatLimit = 5;
         private ChatLane _lane;
         private string _search = string.Empty;
         private SideEntry? _selectedEntry;
@@ -60,7 +65,8 @@ namespace ArniLite
         private int _pastedImages;
 
         public ChatSession(ArniApiClient api, ITokenStore tokens, OsFacts os, IProcessRunner processes,
-            string? dataDirectory = null, Func<string, string?>? selectProjectFolder = null)
+            string? dataDirectory = null, Func<string, string?>? selectProjectFolder = null,
+            Func<string, string, string?>? promptRename = null)
         {
             _api = api;
             _tokens = tokens;
@@ -69,18 +75,26 @@ namespace ArniLite
             _ui = SynchronizationContext.Current;
             _dataDirectory = dataDirectory ?? AppPaths.DataDirectory;
             _selectProjectFolder = selectProjectFolder ?? SelectProjectFolder;
+            _promptRename = promptRename ?? PromptRename;
             _diagnostics = dataDirectory == null ? DiagnosticLog.Current : new DiagnosticLog(Path.Combine(_dataDirectory, "logs"));
             Directory.CreateDirectory(_dataDirectory);
             _journal = new JsonlJournal(Path.Combine(_dataDirectory, "side-effects.jsonl"));
             _journal.MarkExecutingAsUnknown();
             _historyStore = new ChatHistory(Path.Combine(_dataDirectory, "chats"));
+            _archive = new ChatArchive(Path.Combine(_dataDirectory, "archive.json"));
+            _sidebar = new SidebarStore(Path.Combine(_dataDirectory, "sidebar.json"));
             _lane = CreateLane(_historyStore.CurrentChatId());
             _lanes[_lane.ChatId] = _lane;
             LoadCurrentChat();
             RestoreRestartDraft();
             RefreshLists();
+            EnsureVisibleChat();
 
             OpenChatCommand = new ParamCommand(OpenChat);
+            ArchiveCommand = new ParamCommand(ArchiveEntry);
+            RestoreArchiveCommand = new ParamCommand(RestoreArchived);
+            RenameCommand = new ParamCommand(RenameEntry);
+            ShowMoreChatsCommand = new ParamCommand(ShowMoreChats);
             OpenFolderCommand = new ParamCommand(OpenFolder);
             ToggleProjectCommand = new ParamCommand(ToggleProject);
             NewProjectChatCommand = new ParamCommand(NewProjectChat);
@@ -106,6 +120,7 @@ namespace ArniLite
         public ObservableCollection<ChatSummary> Chats { get; } = new ObservableCollection<ChatSummary>();
         public ObservableCollection<string> Folders { get; } = new ObservableCollection<string>();
         public ObservableCollection<SideEntry> ChatRows { get; } = new ObservableCollection<SideEntry>();
+        public ObservableCollection<ArchivedItem> ArchivedItems { get; } = new ObservableCollection<ArchivedItem>();
         public ObservableCollection<string> ProjectFiles { get; } = new ObservableCollection<string>();
         public ICommand OpenInExplorerCommand { get; }
         public ICommand OpenProjectFileCommand { get; }
@@ -113,6 +128,32 @@ namespace ArniLite
         public ICommand OpenFolderCommand { get; }
         public ICommand ToggleProjectCommand { get; }
         public ICommand NewProjectChatCommand { get; }
+        public ICommand ArchiveCommand { get; }
+        public ICommand RestoreArchiveCommand { get; }
+        public ICommand RenameCommand { get; }
+        public ICommand ShowMoreChatsCommand { get; }
+        public string ProjectSort
+        {
+            get => _sidebar.ProjectSort;
+            set
+            {
+                _sidebar.SetProjectSort(value);
+                Notify(nameof(ProjectSort));
+                Notify(nameof(SortByRecent));
+                Notify(nameof(SortByName));
+                RebuildChatRows();
+            }
+        }
+        public bool SortByRecent
+        {
+            get => ProjectSort != SidebarStore.SortName;
+            set { if (value) ProjectSort = SidebarStore.SortRecent; }
+        }
+        public bool SortByName
+        {
+            get => ProjectSort == SidebarStore.SortName;
+            set { if (value) ProjectSort = SidebarStore.SortName; }
+        }
         public ICommand StopCommand { get; }
         public ICommand ClosePreviewCommand { get; }
         public ICommand SendCommand { get; }
@@ -173,7 +214,7 @@ namespace ArniLite
         public string ProjectPath => _lane.Workspace.Root;
         public bool HasProject => !string.IsNullOrEmpty(_lane.Workspace.Root);
         public string ProjectName => HasProject
-            ? Path.GetFileName(_lane.Workspace.Root.TrimEnd('\\')) + (AgentRules.Exists(_lane.Workspace.Root) ? " · AGENTS.md" : string.Empty)
+            ? ProjectDisplayName(_lane.Workspace.Root) + (AgentRules.Exists(_lane.Workspace.Root) ? " · AGENTS.md" : string.Empty)
             : StringCatalog.Get("NoProject");
 
         public void ConfigureMcp(Func<IReadOnlyList<McpEndpoint>> endpoints)
@@ -184,6 +225,8 @@ namespace ArniLite
         {
             get
             {
+                var custom = _sidebar.ChatTitle(_lane.ChatId);
+                if (!string.IsNullOrEmpty(custom)) return custom;
                 foreach (var message in _lane.History)
                 {
                     if (message.Role == "user" && !string.IsNullOrWhiteSpace(message.Content))
@@ -210,6 +253,12 @@ namespace ArniLite
             {
                 _selectedEntry = value;
                 Notify(nameof(SelectedEntry));
+                if (value != null && value.IsShowMore)
+                {
+                    ShowMoreChats(value);
+                    return;
+                }
+
                 if (value != null && !value.IsHeader) OpenChat(value.ChatId);
             }
         }
@@ -257,6 +306,7 @@ namespace ArniLite
             }
             Notify(nameof(AttachmentError));
             RefreshLists();
+            RefreshArchive();
         }
 
         public string Draft
@@ -1163,6 +1213,7 @@ namespace ArniLite
             if (string.IsNullOrEmpty(path)) { NewChat(); return; }
             try
             {
+                _archive.UnarchiveProject(path!);
                 _collapsedProjects.Remove(path);
                 StartChat(path);
             }
@@ -1294,11 +1345,16 @@ namespace ArniLite
             Chats.Clear();
             foreach (var chat in _historyStore.List())
             {
+                if (IsHiddenFromList(chat.Id)) continue;
+                chat.Title = ChatDisplayTitle(chat.Id, chat.Title);
                 Chats.Add(chat);
             }
             var hasCurrent = false;
             foreach (var chat in Chats) if (chat.Id == _lane.ChatId) hasCurrent = true;
-            if (!hasCurrent) Chats.Insert(0, new ChatSummary { Id = _lane.ChatId, Title = StringCatalog.Get("NewChat"), Updated = DateTime.Now });
+            if (!hasCurrent && !IsHiddenFromList(_lane.ChatId))
+            {
+                Chats.Insert(0, new ChatSummary { Id = _lane.ChatId, Title = ChatDisplayTitle(_lane.ChatId, StringCatalog.Get("NewChat")), Updated = DateTime.Now });
+            }
 
             Folders.Clear();
             var folderFile = Path.Combine(_dataDirectory, "folders.txt");
@@ -1306,7 +1362,7 @@ namespace ArniLite
             {
                 foreach (var line in File.ReadAllLines(folderFile))
                 {
-                    if (Directory.Exists(line))
+                    if (Directory.Exists(line) && !_archive.IsProjectArchived(line))
                     {
                         Folders.Add(line);
                     }
@@ -1314,6 +1370,7 @@ namespace ArniLite
             }
 
             RebuildChatRows();
+            RefreshArchive();
         }
 
         private void RebuildChatRows()
@@ -1338,40 +1395,312 @@ namespace ArniLite
             }
 
             var keys = new List<string>(groups.Keys);
-            keys.Sort((left, right) =>
-            {
-                if (left.Length == 0) return 1;
-                if (right.Length == 0) return -1;
-                return string.Compare(Path.GetFileName(left), Path.GetFileName(right), StringComparison.CurrentCultureIgnoreCase);
-            });
+            keys.Sort((left, right) => CompareProjects(left, right, groups));
             ChatRows.Clear();
             foreach (var key in keys)
             {
                 var visible = new List<ChatSummary>();
-                var projectMatches = key.IndexOf(_search, StringComparison.CurrentCultureIgnoreCase) >= 0;
+                var headerTitle = ProjectHeaderTitle(key);
+                var projectMatches = headerTitle.IndexOf(_search, StringComparison.CurrentCultureIgnoreCase) >= 0
+                    || key.IndexOf(_search, StringComparison.CurrentCultureIgnoreCase) >= 0;
                 foreach (var chat in groups[key])
                 {
                     if (projectMatches || chat.Title.IndexOf(_search, StringComparison.CurrentCultureIgnoreCase) >= 0) visible.Add(chat);
                 }
+                visible.Sort((left, right) => right.Updated.CompareTo(left.Updated));
                 if (_search.Length > 0 && visible.Count == 0 && !projectMatches) continue;
 
                 ChatRows.Add(new SideEntry
                 {
                     IsHeader = true,
-                    Title = key.Length == 0 ? StringCatalog.Get("GeneralChats") : Path.GetFileName(key.TrimEnd('\\')),
+                    Title = headerTitle,
                     ProjectPath = key,
                     IsExpanded = _search.Length > 0 || !_collapsedProjects.Contains(key),
                 });
                 if (_search.Length == 0 && _collapsedProjects.Contains(key)) continue;
+
+                var preview = _search.Length == 0 && !_expandedChatGroups.Contains(key);
+                var shown = 0;
+                ChatSummary? hiddenCurrent = null;
                 foreach (var chat in visible)
                 {
-                    var running = _lanes.TryGetValue(chat.Id, out var lane) && lane.Busy;
-                    ChatRows.Add(new SideEntry { Title = chat.Title, ChatId = chat.Id, ProjectPath = key, IsRunning = running });
+                    if (preview && shown >= PreviewChatLimit)
+                    {
+                        if (chat.Id == _lane.ChatId) hiddenCurrent = chat;
+                        continue;
+                    }
+
+                    AddChatRow(chat, key);
+                    shown++;
+                }
+
+                if (hiddenCurrent != null)
+                {
+                    AddChatRow(hiddenCurrent, key);
+                    shown++;
+                }
+
+                if (preview && visible.Count > shown)
+                {
+                    ChatRows.Add(new SideEntry
+                    {
+                        IsShowMore = true,
+                        Title = StringCatalog.Get("ShowMoreChats"),
+                        ProjectPath = key,
+                    });
                 }
             }
             _selectedEntry = null;
             foreach (var row in ChatRows) if (row.ChatId == _lane.ChatId) _selectedEntry = row;
             Notify(nameof(SelectedEntry));
+        }
+
+        public bool HasArchivedItems => ArchivedItems.Count > 0;
+
+        public void RefreshArchive()
+        {
+            ArchivedItems.Clear();
+            foreach (var project in _archive.Projects)
+            {
+                ArchivedItems.Add(new ArchivedItem
+                {
+                    Key = project,
+                    IsProject = true,
+                    Title = ProjectDisplayName(project),
+                    Detail = project,
+                });
+            }
+
+            var titles = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var chat in _historyStore.List()) titles[chat.Id] = ChatDisplayTitle(chat.Id, chat.Title);
+            var folders = ReadChatFolders();
+            foreach (var chatId in _archive.Chats)
+            {
+                var title = titles.ContainsKey(chatId) ? titles[chatId] : ChatDisplayTitle(chatId, StringCatalog.Get("NewChat"));
+                var detail = string.Empty;
+                if (folders.TryGetValue(chatId, out var folder) && !string.IsNullOrEmpty(folder))
+                {
+                    detail = ProjectDisplayName(folder);
+                }
+
+                ArchivedItems.Add(new ArchivedItem
+                {
+                    Key = chatId,
+                    IsProject = false,
+                    Title = title,
+                    Detail = detail,
+                });
+            }
+
+            Notify(nameof(HasArchivedItems));
+        }
+
+        private int CompareProjects(string left, string right, Dictionary<string, List<ChatSummary>> groups)
+        {
+            if (ProjectSort == SidebarStore.SortName)
+            {
+                if (left.Length == 0) return 1;
+                if (right.Length == 0) return -1;
+                return string.Compare(ProjectHeaderTitle(left), ProjectHeaderTitle(right), StringComparison.CurrentCultureIgnoreCase);
+            }
+
+            var byRecent = LatestChatTime(groups, right).CompareTo(LatestChatTime(groups, left));
+            if (byRecent != 0) return byRecent;
+            return string.Compare(ProjectHeaderTitle(left), ProjectHeaderTitle(right), StringComparison.CurrentCultureIgnoreCase);
+        }
+
+        private static DateTime LatestChatTime(Dictionary<string, List<ChatSummary>> groups, string key)
+        {
+            List<ChatSummary> chats;
+            if (!groups.TryGetValue(key, out chats) || chats.Count == 0) return DateTime.MinValue;
+            var latest = DateTime.MinValue;
+            for (var i = 0; i < chats.Count; i++)
+            {
+                if (chats[i].Updated > latest) latest = chats[i].Updated;
+            }
+
+            return latest;
+        }
+
+        private string ProjectHeaderTitle(string key)
+        {
+            return key.Length == 0 ? StringCatalog.Get("GeneralChats") : ProjectDisplayName(key);
+        }
+
+        private string ProjectDisplayName(string path)
+        {
+            var custom = _sidebar.ProjectName(path);
+            if (!string.IsNullOrEmpty(custom)) return custom;
+            return Path.GetFileName((path ?? string.Empty).TrimEnd('\\', '/'));
+        }
+
+        private string ChatDisplayTitle(string chatId, string fallback)
+        {
+            var custom = _sidebar.ChatTitle(chatId);
+            return string.IsNullOrEmpty(custom) ? fallback : custom;
+        }
+
+        private void AddChatRow(ChatSummary chat, string projectPath)
+        {
+            var running = _lanes.TryGetValue(chat.Id, out var lane) && lane.Busy;
+            ChatRows.Add(new SideEntry { Title = chat.Title, ChatId = chat.Id, ProjectPath = projectPath, IsRunning = running });
+        }
+
+        private void ShowMoreChats(object parameter)
+        {
+            var entry = parameter as SideEntry;
+            var path = entry != null ? entry.ProjectPath : parameter as string ?? string.Empty;
+            _expandedChatGroups.Add(path ?? string.Empty);
+            RebuildChatRows();
+        }
+
+        private void RenameEntry(object parameter)
+        {
+            if (!CanNavigate) return;
+            var entry = parameter as SideEntry;
+            if (entry == null || !entry.CanRename) return;
+            if (entry.IsHeader) RenameProject(entry.ProjectPath);
+            else RenameChat(entry.ChatId);
+        }
+
+        private void RenameChat(string chatId)
+        {
+            if (string.IsNullOrEmpty(chatId)) return;
+            var current = ChatDisplayTitle(chatId, StringCatalog.Get("NewChat"));
+            foreach (var chat in Chats)
+            {
+                if (string.Equals(chat.Id, chatId, StringComparison.OrdinalIgnoreCase))
+                {
+                    current = chat.Title;
+                    break;
+                }
+            }
+
+            var next = _promptRename(current, "RenameChatHint");
+            if (string.IsNullOrWhiteSpace(next)) return;
+            _sidebar.SetChatTitle(chatId, next);
+            RefreshLists();
+            if (string.Equals(_lane.ChatId, chatId, StringComparison.OrdinalIgnoreCase)) Notify(nameof(ChatTitle));
+        }
+
+        private void RenameProject(string projectPath)
+        {
+            if (string.IsNullOrEmpty(projectPath)) return;
+            var next = _promptRename(ProjectDisplayName(projectPath), "RenameProjectHint");
+            if (string.IsNullOrWhiteSpace(next)) return;
+            _sidebar.SetProjectName(projectPath, next);
+            RefreshLists();
+            Notify(nameof(ProjectName));
+        }
+
+        private static string? PromptRename(string current, string hintKey)
+        {
+            var window = new RenameWindow(current, hintKey);
+            var owner = System.Windows.Application.Current?.MainWindow;
+            if (owner != null && owner.IsVisible)
+            {
+                window.Owner = owner;
+                window.WindowStartupLocation = System.Windows.WindowStartupLocation.CenterOwner;
+            }
+
+            return window.ShowDialog() == true ? window.Result : null;
+        }
+
+        private void ArchiveEntry(object parameter)
+        {
+            if (!CanNavigate) return;
+            var entry = parameter as SideEntry;
+            if (entry == null || !entry.CanArchive) return;
+            if (entry.IsHeader) ArchiveProject(entry.ProjectPath);
+            else ArchiveChat(entry.ChatId);
+        }
+
+        private void ArchiveChat(string chatId)
+        {
+            if (string.IsNullOrEmpty(chatId) || IsChatBusy(chatId)) return;
+            _archive.ArchiveChat(chatId);
+            RefreshLists();
+            if (string.Equals(_lane.ChatId, chatId, StringComparison.OrdinalIgnoreCase)) EnsureVisibleChat();
+        }
+
+        private void ArchiveProject(string projectPath)
+        {
+            if (string.IsNullOrEmpty(projectPath) || ProjectHasBusyChat(projectPath)) return;
+            _archive.ArchiveProject(projectPath);
+            RefreshLists();
+            if (string.Equals(_lane.Workspace.Root, projectPath, StringComparison.OrdinalIgnoreCase)
+                || string.Equals((_lane.Workspace.Root ?? string.Empty).TrimEnd('\\', '/'), projectPath.TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase))
+            {
+                EnsureVisibleChat();
+            }
+        }
+
+        private void RestoreArchived(object parameter)
+        {
+            var item = parameter as ArchivedItem;
+            if (item == null || string.IsNullOrEmpty(item.Key)) return;
+            if (item.IsProject)
+            {
+                _archive.UnarchiveProject(item.Key);
+            }
+            else
+            {
+                _archive.UnarchiveChat(item.Key);
+                var folder = ChatFolder(item.Key);
+                if (!string.IsNullOrEmpty(folder)) _archive.UnarchiveProject(folder);
+            }
+
+            RefreshLists();
+        }
+
+        private void EnsureVisibleChat()
+        {
+            if (!IsHiddenFromList(_lane.ChatId)) return;
+            Draft = string.Empty;
+            foreach (var chat in Chats)
+            {
+                if (!string.Equals(chat.Id, _lane.ChatId, StringComparison.OrdinalIgnoreCase))
+                {
+                    OpenChat(chat.Id);
+                    return;
+                }
+            }
+
+            NewChat();
+        }
+
+        private bool IsHiddenFromList(string chatId)
+        {
+            if (_archive.IsChatArchived(chatId)) return true;
+            var folder = ChatFolder(chatId);
+            return !string.IsNullOrEmpty(folder) && _archive.IsProjectArchived(folder);
+        }
+
+        private string ChatFolder(string chatId)
+        {
+            var map = ReadChatFolders();
+            return map.TryGetValue(chatId, out var folder) ? folder : string.Empty;
+        }
+
+        private bool IsChatBusy(string chatId)
+        {
+            return _lanes.TryGetValue(chatId, out var lane) && lane.Busy;
+        }
+
+        private bool ProjectHasBusyChat(string projectPath)
+        {
+            var map = ReadChatFolders();
+            foreach (var pair in map)
+            {
+                if (string.Equals(pair.Value.TrimEnd('\\', '/'), projectPath.TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase)
+                    && IsChatBusy(pair.Key))
+                {
+                    return true;
+                }
+            }
+
+            return string.Equals((_lane.Workspace.Root ?? string.Empty).TrimEnd('\\', '/'), projectPath.TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase)
+                && _lane.Busy;
         }
 
         private void BindCurrentChatFolder(ChatLane lane)
@@ -1584,6 +1913,7 @@ namespace ArniLite
             {
                 var path = _selectProjectFolder(ProjectPickerStartPath());
                 if (string.IsNullOrEmpty(path)) return;
+                _archive.UnarchiveProject(path!);
                 if (attachToCurrentChat)
                     AttachFolder(path);
                 else
@@ -1611,9 +1941,10 @@ namespace ArniLite
                 throw;
             }
 
+            _archive.UnarchiveProject(_lane.Workspace.Root);
             _collapsedProjects.Remove(_lane.Workspace.Root);
             RefreshProjectContext();
-            RebuildChatRows();
+            RefreshLists();
         }
 
         private void Resolve(bool allowed)
@@ -2040,7 +2371,20 @@ namespace ArniLite
         public string ProjectPath { get; set; } = string.Empty;
         public bool IsExpanded { get; set; }
         public string Disclosure => IsExpanded ? "−" : "+";
-        public bool CanOpen => !IsHeader && !string.IsNullOrEmpty(ChatId);
+        public bool IsShowMore { get; set; }
+        public bool CanOpen => !IsHeader && !IsShowMore && !string.IsNullOrEmpty(ChatId);
+        public bool CanArchive => !IsShowMore && (IsHeader ? !string.IsNullOrEmpty(ProjectPath) : !string.IsNullOrEmpty(ChatId));
+        public bool CanRename => CanArchive;
+    }
+
+    public sealed class ArchivedItem
+    {
+        public string Key { get; set; } = string.Empty;
+        public bool IsProject { get; set; }
+        public string Title { get; set; } = string.Empty;
+        public string Detail { get; set; } = string.Empty;
+        public string Kind => StringCatalog.Get(IsProject ? "ArchivedProject" : "ArchivedChat");
+        public string Subtitle => string.IsNullOrEmpty(Detail) ? Kind : Kind + " · " + Detail;
     }
 
     public sealed class ParamCommand : ICommand

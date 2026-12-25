@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Collections.Generic;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
@@ -156,6 +157,99 @@ namespace ArniLite.AppTests
             session.Search = string.Empty;
             Assert.DoesNotContain(session.ChatRows, row => row.ChatId == fixture.ChatA);
             await Task.CompletedTask;
+        });
+
+        [Fact]
+        public Task ArchiveHidesChatsAndProjectsAndSettingsCanRestoreThem() => OnDispatcher(() =>
+        {
+            using var fixture = new SessionFixture();
+            var session = fixture.CreateSession();
+            session.OpenChatCommand.Execute(fixture.ChatA);
+            var chat = session.ChatRows.First(row => row.ChatId == fixture.ChatA);
+            session.ArchiveCommand.Execute(chat);
+            Assert.DoesNotContain(session.ChatRows, row => row.ChatId == fixture.ChatA);
+            Assert.Contains(session.ChatRows, row => row.ChatId == fixture.ChatB);
+            Assert.NotEqual(fixture.ChatA, session.SelectedEntry?.ChatId);
+            Assert.Contains(session.ArchivedItems, item => !item.IsProject && item.Key == fixture.ChatA);
+            Assert.True(File.Exists(fixture.History.ChatPath(fixture.ChatA)));
+
+            session.Search = "альфа";
+            Assert.DoesNotContain(session.ChatRows, row => row.ChatId == fixture.ChatA);
+            session.Search = string.Empty;
+
+            var project = session.ChatRows.First(row => row.IsHeader && string.Equals(row.ProjectPath, fixture.ProjectB, StringComparison.OrdinalIgnoreCase));
+            session.ArchiveCommand.Execute(project);
+            Assert.DoesNotContain(session.ChatRows, row => row.ChatId == fixture.ChatB);
+            Assert.DoesNotContain(session.ChatRows, row => row.IsHeader && string.Equals(row.ProjectPath, fixture.ProjectB, StringComparison.OrdinalIgnoreCase));
+            Assert.True(Directory.Exists(fixture.ProjectB));
+
+            var reopened = fixture.CreateSession();
+            Assert.DoesNotContain(reopened.ChatRows, row => row.ChatId == fixture.ChatA);
+            Assert.DoesNotContain(reopened.ChatRows, row => row.ChatId == fixture.ChatB);
+
+            var archivedChat = reopened.ArchivedItems.First(item => !item.IsProject && item.Key == fixture.ChatA);
+            reopened.RestoreArchiveCommand.Execute(archivedChat);
+            Assert.Contains(reopened.ChatRows, row => row.ChatId == fixture.ChatA);
+
+            var archivedProject = reopened.ArchivedItems.First(item => item.IsProject && string.Equals(item.Key, fixture.ProjectB, StringComparison.OrdinalIgnoreCase));
+            reopened.RestoreArchiveCommand.Execute(archivedProject);
+            Assert.Contains(reopened.ChatRows, row => row.ChatId == fixture.ChatB);
+            Assert.Contains(reopened.ChatRows, row => row.IsHeader && string.Equals(row.ProjectPath, fixture.ProjectB, StringComparison.OrdinalIgnoreCase));
+            return Task.CompletedTask;
+        });
+
+        [Fact]
+        public Task ProjectsSortByFreshChatsThenAlphabetAndKeepFiveVisible() => OnDispatcher(() =>
+        {
+            using var fixture = new SessionFixture();
+            File.SetLastWriteTime(fixture.History.ChatPath(fixture.ChatA), new DateTime(2026, 12, 20, 10, 0, 0));
+            File.SetLastWriteTime(fixture.History.ChatPath(fixture.ChatB), new DateTime(2026, 12, 21, 10, 0, 0));
+            var extra = new List<string>();
+            for (var i = 0; i < 5; i++)
+            {
+                var id = fixture.History.AllocateChatId();
+                fixture.History.Append(id, new ChatMessage { Role = "user", Content = "Ещё чат " + i });
+                File.SetLastWriteTime(fixture.History.ChatPath(id), new DateTime(2026, 12, 22, 10, i, 0));
+                extra.Add(id);
+            }
+
+            var general = fixture.History.AllocateChatId();
+            fixture.History.Append(general, new ChatMessage { Role = "user", Content = "Общий свежий" });
+            File.SetLastWriteTime(fixture.History.ChatPath(general), new DateTime(2026, 12, 24, 12, 0, 0));
+            File.AppendAllLines(Path.Combine(fixture.DirectoryPath, "chat-folders.txt"), extra.ConvertAll(id => id + "\t" + fixture.ProjectA));
+
+            var session = fixture.CreateSession(promptRename: (current, hint) => hint == "RenameProjectHint" ? "Витрина" : "Своё имя");
+            var headers = session.ChatRows.Where(row => row.IsHeader).Select(row => row.Title).ToArray();
+            Assert.Equal(new[] { "Общие чаты", "project-a", "project-b" }, headers);
+            Assert.Equal(5, session.ChatRows.Count(row => !row.IsHeader && !row.IsShowMore && string.Equals(row.ProjectPath, fixture.ProjectA, StringComparison.OrdinalIgnoreCase)));
+            Assert.Contains(session.ChatRows, row => row.IsShowMore && string.Equals(row.ProjectPath, fixture.ProjectA, StringComparison.OrdinalIgnoreCase));
+            Assert.DoesNotContain(session.ChatRows, row => row.ChatId == fixture.ChatA);
+
+            session.ShowMoreChatsCommand.Execute(session.ChatRows.First(row => row.IsShowMore));
+            Assert.Contains(session.ChatRows, row => row.ChatId == fixture.ChatA);
+            Assert.DoesNotContain(session.ChatRows, row => row.IsShowMore);
+
+            session.SortByName = true;
+            headers = session.ChatRows.Where(row => row.IsHeader).Select(row => row.Title).ToArray();
+            Assert.Equal(new[] { "project-a", "project-b", "Общие чаты" }, headers);
+
+            var chat = session.ChatRows.First(row => row.ChatId == fixture.ChatB);
+            session.RenameCommand.Execute(chat);
+            Assert.Contains(session.ChatRows, row => row.ChatId == fixture.ChatB && row.Title == "Своё имя");
+            session.OpenChatCommand.Execute(fixture.ChatB);
+            Assert.Equal("Своё имя", session.ChatTitle);
+
+            var project = session.ChatRows.First(row => row.IsHeader && string.Equals(row.ProjectPath, fixture.ProjectA, StringComparison.OrdinalIgnoreCase));
+            session.RenameCommand.Execute(project);
+            Assert.Contains(session.ChatRows, row => row.IsHeader && row.Title == "Витрина");
+            session.OpenChatCommand.Execute(extra[0]);
+            Assert.Equal("Витрина", session.ProjectName);
+
+            var reopened = fixture.CreateSession();
+            Assert.Equal(SidebarStore.SortName, reopened.ProjectSort);
+            Assert.Contains(reopened.ChatRows, row => row.ChatId == fixture.ChatB && row.Title == "Своё имя");
+            Assert.Contains(reopened.ChatRows, row => row.IsHeader && row.Title == "Витрина");
+            return Task.CompletedTask;
         });
 
         [Theory]
@@ -626,9 +720,9 @@ namespace ArniLite.AppTests
                 File.WriteAllLines(Path.Combine(DirectoryPath, "folders.txt"), new[] { ProjectA, ProjectB });
             }
 
-            public ChatSession CreateSession(HttpClient? client = null, Func<string, string?>? selectProjectFolder = null) => new ChatSession(
+            public ChatSession CreateSession(HttpClient? client = null, Func<string, string?>? selectProjectFolder = null, Func<string, string, string?>? promptRename = null) => new ChatSession(
                 new ArniApiClient(client ?? new HttpClient(new RejectNetwork())), new MemoryToken(), new OsFacts(), new RejectProcesses(),
-                DirectoryPath, selectProjectFolder);
+                DirectoryPath, selectProjectFolder, promptRename);
 
             public void Dispose() => Directory.Delete(DirectoryPath, true);
         }

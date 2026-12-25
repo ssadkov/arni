@@ -39,7 +39,7 @@ namespace ArniLite.Api
             }
         }
 
-        public string Display => Provider + " · " + Name
+        public string Display => Name
             + (HasBonus ? " · " + StringCatalog.Get("ModelBonus") : string.Empty) + " · " + PriceLabel;
 
         public override string ToString()
