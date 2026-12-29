@@ -130,6 +130,23 @@ namespace ArniLite.UnitTests
         }
 
         [Fact]
+        public async Task StopsWhenAToolReportsStopped()
+        {
+            var history = new List<ChatMessage> { new ChatMessage { Role = "user", Content = "open" } };
+            var call = new ToolCallRecord { Index = 0, Id = "call-1", Name = "browser_read", ArgumentsJson = "{\"tab\":\"t\"}" };
+            var model = new ScriptedModel(
+                new ModelTurn { Done = true, FinishReason = "tool_calls", ToolCalls = new List<ToolCallRecord> { call } },
+                new ModelTurn { Done = true, FinishReason = "stop", Content = "should not run" });
+            var tools = new RecordingTools { Result = new ToolExecution { Status = "stopped", ContentJson = "{\"tree\":\"e1 textbox\"}" } };
+            var result = await new AgentOrchestrator(new SystemClock(), new AgentLimits()).RunAsync(
+                history, true, model, tools, _ => { }, CancellationToken.None);
+            Assert.Equal(AgentOrchestrator.SnapshotUnchanged, result.Detail);
+            Assert.Equal("stopped", result.Status);
+            Assert.Equal(1, tools.Calls);
+            Assert.Contains(history, message => message.Role == "tool" && message.Content.Contains("e1"));
+        }
+
+        [Fact]
         public async Task StopsWhenABackgroundToolNeedsAttention()
         {
             var history = new List<ChatMessage> { new ChatMessage { Role = "user", Content = "run" } };

@@ -23,6 +23,26 @@
                         <TextBlock Text="{local:Loc Automations}" FontWeight="SemiBold" Margin="0,24,0,12" />
                         <CheckBox Content="{local:Loc BackgroundAutomations}" IsChecked="{Binding Preferences.BackgroundAutomations}" />
                         <TextBlock Text="{local:Loc BackgroundAutomationsHint}" TextWrapping="Wrap" Foreground="#6B7465" Margin="22,6,0,0" />
+                        <StackPanel Margin="0,24,0,0" Visibility="{Binding AgentBrowser.IsSupported, Converter={StaticResource BoolVis}}">
+                            <TextBlock Text="{local:Loc AgentBrowser}" FontWeight="SemiBold" Margin="0,0,0,8" />
+                            <TextBlock Text="{local:Loc AgentBrowserHint}" TextWrapping="Wrap" Foreground="#6B7465" Margin="0,0,0,12" />
+                            <TextBlock Text="{Binding AgentBrowser.Unavailable}" TextWrapping="Wrap" Foreground="#93622D" Margin="0,0,0,12"
+                                       Visibility="{Binding AgentBrowser.ShowMissing, Converter={StaticResource BoolVis}}" />
+                            <TextBlock Text="{local:Loc AgentBrowserChoose}" Margin="0,0,0,6"
+                                       Visibility="{Binding AgentBrowser.HasChoice, Converter={StaticResource BoolVis}}" />
+                            <ComboBox ItemsSource="{Binding AgentBrowser.Installed}" DisplayMemberPath="Name" SelectedItem="{Binding AgentBrowser.Selected}"
+                                      Width="260" HorizontalAlignment="Left" Margin="0,0,0,12"
+                                      Visibility="{Binding AgentBrowser.HasChoice, Converter={StaticResource BoolVis}}"
+                                      AutomationProperties.Name="{local:Loc AgentBrowserChoose}" />
+                            <TextBlock Text="{Binding AgentBrowser.OnlyBrowser}" Margin="0,0,0,12"
+                                       Visibility="{Binding AgentBrowser.ShowOnlyBrowser, Converter={StaticResource BoolVis}}" />
+                            <CheckBox Content="{local:Loc AgentBrowserEnable}" IsChecked="{Binding AgentBrowser.Enabled}" IsEnabled="{Binding AgentBrowser.CanEnable}" />
+                            <Button Content="{local:Loc AgentBrowserCheck}" Command="{Binding AgentBrowser.CheckCommand}" HorizontalAlignment="Left" Margin="0,12,0,0" />
+                            <TextBlock Text="{Binding AgentBrowser.Version}" TextWrapping="Wrap" Margin="0,8,0,0"
+                                       Visibility="{Binding AgentBrowser.HasVersion, Converter={StaticResource BoolVis}}" />
+                            <TextBlock Text="{Binding AgentBrowser.Error}" TextWrapping="Wrap" Foreground="#93622D" Margin="0,8,0,0"
+                                       Visibility="{Binding AgentBrowser.HasError, Converter={StaticResource BoolVis}}" />
+                        </StackPanel>
                         <TextBlock Text="{local:Loc Mcp}" FontWeight="SemiBold" Margin="0,24,0,8" />
                         <TextBlock Text="{local:Loc McpHint}" TextWrapping="Wrap" Margin="0,0,0,8" />
                         <ItemsControl ItemsSource="{Binding Preferences.Servers}" Margin="0,0,0,8">
@@ -113,7 +133,7 @@
             <TabItem Header="{local:Loc About}">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel Margin="20">
-                        <TextBlock Text="Arni" FontSize="26" FontWeight="SemiBold" />
+                        <Image Source="pack://application:,,,/UI/ArniLogo.png" Height="34" HorizontalAlignment="Left" RenderOptions.BitmapScalingMode="HighQuality" AutomationProperties.Name="Arni" />
                         <DockPanel Margin="0,20,0,0">
                             <TextBlock Text="{local:Loc Version}" Width="130" />
                             <TextBox Text="{x:Static local:AppVersion.Display}" IsReadOnly="True" BorderThickness="0" Background="Transparent" />

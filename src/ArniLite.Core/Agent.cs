@@ -249,6 +249,13 @@ namespace ArniLite.Core
                         return result;
                     }
 
+                    if (execution.Status == "stopped")
+                    {
+                        result.Status = "stopped";
+                        result.Detail = SnapshotUnchanged;
+                        return result;
+                    }
+
                     if (stopAfterDenial)
                     {
                         result.Status = "completed";
@@ -275,6 +282,9 @@ namespace ArniLite.Core
 
         /// <summary>Detail when a background run reaches a tool that would need confirmation.</summary>
         public const string NeedsAttention = "needs-attention";
+
+        /// <summary>Detail when the same browser snapshot was returned three times in one turn.</summary>
+        public const string SnapshotUnchanged = "The browser snapshot did not change.";
 
         /// <summary>Detail of a turn whose model stream ended without a finish event.</summary>
         public const string StreamInterrupted = "The model stream ended before a completed event.";

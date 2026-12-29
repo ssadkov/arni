@@ -79,7 +79,7 @@ namespace ArniLite
             {
                 Owner = owner;
                 ChatId = chatId;
-                Tools = new LocalToolHost(Workspace, processes, owner._journal, this, owner._api, () => owner._tokens.Load());
+                Tools = new LocalToolHost(Workspace, processes, owner._journal, this, owner._api, () => owner._tokens.Load(), browser: () => owner.BrowserPages());
                 StreamTimer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(60) };
                 StreamTimer.Tick += (_, _) => Owner.FlushPendingText(this);
             }

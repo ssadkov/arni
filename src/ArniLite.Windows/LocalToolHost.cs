@@ -4,6 +4,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using ArniLite.Core;
+using ArniLite.Storage;
 using Newtonsoft.Json.Linq;
 
 namespace ArniLite.Windows
@@ -16,11 +17,14 @@ namespace ArniLite.Windows
         private readonly IUserApproval _approval;
         private readonly ArniLite.Api.ArniApiClient _api;
         private readonly Func<string> _token;
+        private readonly Func<IBrowserPages> _browser;
+        private readonly SnapshotStall _stall = new SnapshotStall();
+        private string _browserTurn = string.Empty;
         private ArniLite.Api.McpBundle _remote;
         private static readonly ArniLite.Api.WebPageClient SharedPages = new ArniLite.Api.WebPageClient();
         private readonly ArniLite.Api.WebPageClient _pages;
 
-        public LocalToolHost(WorkspaceService workspace, IProcessRunner processes, ISideEffectJournal journal, IUserApproval approval, ArniLite.Api.ArniApiClient api, Func<string> token, ArniLite.Api.WebPageClient? pages = null)
+        public LocalToolHost(WorkspaceService workspace, IProcessRunner processes, ISideEffectJournal journal, IUserApproval approval, ArniLite.Api.ArniApiClient api, Func<string> token, ArniLite.Api.WebPageClient? pages = null, Func<IBrowserPages> browser = null)
         {
             _workspace = workspace;
             _processes = processes;
@@ -29,6 +33,7 @@ namespace ArniLite.Windows
             _api = api;
             _token = token ?? (() => string.Empty);
             _pages = pages ?? SharedPages;
+            _browser = browser;
         }
 
         public void UseRemote(ArniLite.Api.McpBundle session)
@@ -63,6 +68,14 @@ namespace ArniLite.Windows
                         return await ImageAsync(turnId, round, call, args, cancellationToken).ConfigureAwait(false);
                     case "run_command":
                         return await CommandAsync(turnId, round, call, args, cancellationToken).ConfigureAwait(false);
+                    case "browser_open":
+                        return await BrowserOpenAsync(turnId, round, call, args, cancellationToken).ConfigureAwait(false);
+                    case "browser_read":
+                        return await BrowserReadAsync(turnId, round, call, args, cancellationToken).ConfigureAwait(false);
+                    case "browser_click":
+                        return await BrowserClickAsync(turnId, round, call, args, cancellationToken).ConfigureAwait(false);
+                    case "browser_type":
+                        return await BrowserTypeAsync(turnId, round, call, args, cancellationToken).ConfigureAwait(false);
                     default:
                         if (_remote != null && _remote.Owns(call.Name))
                         {
@@ -572,6 +585,392 @@ namespace ArniLite.Windows
             }.ToString(Newtonsoft.Json.Formatting.None);
             _journal.Append(new SideEffectEntry { Key = key, ArgumentsHash = hash, State = status, ResultJson = json });
             return new ToolExecution { Status = status, ContentJson = json, SideEffect = true };
+        }
+
+        private async Task<ToolExecution> BrowserOpenAsync(string turnId, int round, ToolCallRecord call, JObject args, CancellationToken cancellationToken)
+        {
+            var pages = _browser == null ? null : _browser();
+            if (pages == null)
+            {
+                return Fail("failed", "The agent browser is off.", false);
+            }
+
+            var uri = BrowserAddress.Check((string)args["url"], out var reason);
+            if (uri == null)
+            {
+                return Fail("failed", reason, false);
+            }
+
+            var logged = BrowserAddress.ForLog(uri);
+            var key = HistoryKey.ToolKey(turnId, round, call.Id);
+            var hash = HistoryKey.ArgumentsHash(call.ArgumentsJson);
+            if (!SideEffectGuard.TryPrepare(_journal, key, hash, out var blockedStatus, out var blockedJson))
+            {
+                return new ToolExecution { Status = blockedStatus, ContentJson = blockedJson, SideEffect = true };
+            }
+
+            if (_browserTurn != turnId)
+            {
+                var allowed = await _approval.ApproveAsync(StringCatalog.Get("BrowserOpenTitle"), logged, cancellationToken).ConfigureAwait(false);
+                if (!allowed)
+                {
+                    var denied = SideEffectGuard.Result("denied", "The user denied opening the page.");
+                    _journal.Append(new SideEffectEntry { Key = key, ArgumentsHash = hash, State = "denied", ResultJson = denied });
+                    return new ToolExecution { Status = "denied", ContentJson = denied, SideEffect = true };
+                }
+
+                _browserTurn = turnId;
+            }
+
+            _journal.Append(new SideEffectEntry { Key = key, ArgumentsHash = hash, State = "executing" });
+            BrowserPage page;
+            try
+            {
+                page = await pages.OpenAsync(uri.AbsoluteUri, cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                var failed = SideEffectGuard.Result("failed", "The browser could not open the page.");
+                _journal.Append(new SideEffectEntry { Key = key, ArgumentsHash = hash, State = "failed", ResultJson = failed });
+                DiagnosticLog.Current.Write("agent_browser_failed", phase: "open", exception: ex);
+                return new ToolExecution { Status = "failed", ContentJson = failed, SideEffect = true };
+            }
+
+            if (!page.Ok)
+            {
+                var failed = SideEffectGuard.Result("failed", BrowserMessage(page.Error));
+                _journal.Append(new SideEffectEntry { Key = key, ArgumentsHash = hash, State = "failed", ResultJson = failed });
+                return new ToolExecution { Status = "failed", ContentJson = failed, SideEffect = true };
+            }
+
+            _journal.Append(new SideEffectEntry { Key = key, ArgumentsHash = hash, State = "completed", ResultJson = BrowserJournal.Entry("browser_open", page.Url) });
+            return PageResult(page, _stall.Observe(turnId, page.Tab, page.Tree));
+        }
+
+        private async Task<ToolExecution> BrowserReadAsync(string turnId, int round, ToolCallRecord call, JObject args, CancellationToken cancellationToken)
+        {
+            var pages = _browser == null ? null : _browser();
+            if (pages == null)
+            {
+                return Fail("failed", "The agent browser is off.", false);
+            }
+
+            var tab = ((string)args["tab"] ?? string.Empty).Trim();
+            if (tab.Length == 0)
+            {
+                return Fail("failed", "Give the tab id from browser_open.", false);
+            }
+
+            BrowserPage page;
+            try
+            {
+                page = await pages.ReadAsync(tab, cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                DiagnosticLog.Current.Write("agent_browser_failed", phase: "read", exception: ex);
+                return Fail("failed", "The browser connection closed.", false);
+            }
+
+            if (!page.Ok)
+            {
+                return Fail("failed", BrowserMessage(page.Error), false);
+            }
+
+            var key = HistoryKey.ToolKey(turnId, round, call.Id);
+            _journal.Append(new SideEffectEntry
+            {
+                Key = key,
+                ArgumentsHash = HistoryKey.ArgumentsHash(call.ArgumentsJson),
+                State = "completed",
+                ResultJson = BrowserJournal.Entry("browser_read", page.Url),
+            });
+            return PageResult(page, _stall.Observe(turnId, page.Tab, page.Tree));
+        }
+
+        private async Task<ToolExecution> BrowserClickAsync(string turnId, int round, ToolCallRecord call, JObject args, CancellationToken cancellationToken)
+        {
+            var pages = _browser == null ? null : _browser();
+            if (pages == null)
+            {
+                return Fail("failed", "The agent browser is off.", false);
+            }
+
+            if (!BrowserRef(args, out var tab, out var snapshot, out var reference, out var problem))
+            {
+                return Fail("failed", problem, false);
+            }
+
+            var target = await DescribeAsync(pages, tab, snapshot, reference, cancellationToken).ConfigureAwait(false);
+            if (!target.Ok)
+            {
+                return Fail("failed", BrowserMessage(target.Error), false);
+            }
+
+            var key = HistoryKey.ToolKey(turnId, round, call.Id);
+            var hash = HistoryKey.ArgumentsHash(call.ArgumentsJson);
+            if (!SideEffectGuard.TryPrepare(_journal, key, hash, out var blockedStatus, out var blockedJson))
+            {
+                return new ToolExecution { Status = blockedStatus, ContentJson = blockedJson, SideEffect = true };
+            }
+
+            // A click that can submit or navigate always asks. Session trust does not skip it.
+            if (BrowserAction.NeedsPrompt(false, target.Role, target.Expanded, _browserTurn == turnId))
+            {
+                var allowed = await _approval.ApproveAsync(StringCatalog.Get("BrowserClickTitle"), ClickBody(target), cancellationToken).ConfigureAwait(false);
+                if (!allowed)
+                {
+                    var denied = SideEffectGuard.Result("denied", "The user denied the click.");
+                    _journal.Append(new SideEffectEntry { Key = key, ArgumentsHash = hash, State = "denied", ResultJson = denied });
+                    return new ToolExecution { Status = "denied", ContentJson = denied, SideEffect = true };
+                }
+
+                _browserTurn = turnId;
+            }
+
+            BrowserPage page;
+            try
+            {
+                page = await pages.ClickAsync(tab, snapshot, reference, cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                DiagnosticLog.Current.Write("agent_browser_failed", phase: "click", exception: ex);
+                var failed = SideEffectGuard.Result("failed", "The browser connection closed.");
+                _journal.Append(new SideEffectEntry { Key = key, ArgumentsHash = hash, State = "failed", ResultJson = failed });
+                return new ToolExecution { Status = "failed", ContentJson = failed, SideEffect = true };
+            }
+
+            if (!page.Ok)
+            {
+                var failed = SideEffectGuard.Result("failed", BrowserMessage(page.Error));
+                _journal.Append(new SideEffectEntry { Key = key, ArgumentsHash = hash, State = "failed", ResultJson = failed });
+                return new ToolExecution { Status = "failed", ContentJson = failed, SideEffect = true };
+            }
+
+            _journal.Append(new SideEffectEntry { Key = key, ArgumentsHash = hash, State = "completed", ResultJson = BrowserJournal.Entry("browser_click", page.Url) });
+            _stall.Act(turnId, page.Tab);
+            return PageResult(page, _stall.Observe(turnId, page.Tab, page.Tree));
+        }
+
+        private async Task<ToolExecution> BrowserTypeAsync(string turnId, int round, ToolCallRecord call, JObject args, CancellationToken cancellationToken)
+        {
+            var pages = _browser == null ? null : _browser();
+            if (pages == null)
+            {
+                return Fail("failed", "The agent browser is off.", false);
+            }
+
+            if (!BrowserRef(args, out var tab, out var snapshot, out var reference, out var problem))
+            {
+                return Fail("failed", problem, false);
+            }
+
+            var text = (string)args["text"] ?? string.Empty;
+            var target = await DescribeAsync(pages, tab, snapshot, reference, cancellationToken).ConfigureAwait(false);
+            if (!target.Ok)
+            {
+                return Fail("failed", BrowserMessage(target.Error), false);
+            }
+
+            if (!target.Inspected)
+            {
+                return Fail("failed", "The field could not be checked.", false);
+            }
+
+            if (target.Sensitive)
+            {
+                return Fail("failed", BrowserAction.SensitiveField, false);
+            }
+
+            if (!target.Editable)
+            {
+                return Fail("failed", "That element is not an editable field.", false);
+            }
+
+            var key = HistoryKey.ToolKey(turnId, round, call.Id);
+            var hash = HistoryKey.ArgumentsHash(call.ArgumentsJson);
+            if (!SideEffectGuard.TryPrepare(_journal, key, hash, out var blockedStatus, out var blockedJson))
+            {
+                return new ToolExecution { Status = blockedStatus, ContentJson = blockedJson, SideEffect = true };
+            }
+
+            if (BrowserAction.NeedsPrompt(true, target.Role, target.Expanded, _browserTurn == turnId))
+            {
+                var allowed = await _approval.ApproveAsync(StringCatalog.Get("BrowserTypeTitle"), ClickBody(target), cancellationToken).ConfigureAwait(false);
+                if (!allowed)
+                {
+                    var denied = SideEffectGuard.Result("denied", "The user denied typing into the field.");
+                    _journal.Append(new SideEffectEntry { Key = key, ArgumentsHash = hash, State = "denied", ResultJson = denied });
+                    return new ToolExecution { Status = "denied", ContentJson = denied, SideEffect = true };
+                }
+
+                _browserTurn = turnId;
+            }
+
+            BrowserTypeResult typed;
+            try
+            {
+                typed = await pages.TypeAsync(tab, snapshot, reference, text, cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                DiagnosticLog.Current.Write("agent_browser_failed", phase: "type", exception: ex);
+                var failed = SideEffectGuard.Result("failed", "The browser connection closed.");
+                _journal.Append(new SideEffectEntry { Key = key, ArgumentsHash = hash, State = "failed", ResultJson = failed });
+                return new ToolExecution { Status = "failed", ContentJson = failed, SideEffect = true };
+            }
+
+            if (typed.Error == "sensitive")
+            {
+                var refused = SideEffectGuard.Result("failed", BrowserAction.SensitiveField);
+                _journal.Append(new SideEffectEntry { Key = key, ArgumentsHash = hash, State = "failed", ResultJson = refused });
+                return new ToolExecution { Status = "failed", ContentJson = refused, SideEffect = true };
+            }
+
+            if (!typed.Ok && typed.Error == "mismatch")
+            {
+                var failedResult = new JObject
+                {
+                    ["message"] = "The field did not keep the typed text.",
+                    ["typed"] = typed.Typed,
+                    ["actual"] = typed.Actual,
+                };
+                if (typed.Page != null && typed.Page.Ok)
+                {
+                    failedResult["tab"] = typed.Page.Tab;
+                    failedResult["snapshot"] = typed.Page.Snapshot;
+                    failedResult["url"] = typed.Page.Url;
+                    failedResult["tree"] = typed.Page.Tree;
+                    _stall.Act(turnId, typed.Page.Tab);
+                    _stall.Observe(turnId, typed.Page.Tab, typed.Page.Tree);
+                }
+
+                var failed = new JObject
+                {
+                    ["schema_version"] = 1,
+                    ["status"] = "failed",
+                    ["result"] = failedResult,
+                }.ToString(Newtonsoft.Json.Formatting.None);
+                _journal.Append(new SideEffectEntry { Key = key, ArgumentsHash = hash, State = "failed", ResultJson = SideEffectGuard.Result("failed", "The field value did not match.") });
+                return new ToolExecution { Status = "failed", ContentJson = failed, SideEffect = true };
+            }
+
+            if (!typed.Ok || typed.Page == null || !typed.Page.Ok)
+            {
+                var failed = SideEffectGuard.Result("failed", BrowserMessage(typed.Error));
+                _journal.Append(new SideEffectEntry { Key = key, ArgumentsHash = hash, State = "failed", ResultJson = failed });
+                return new ToolExecution { Status = "failed", ContentJson = failed, SideEffect = true };
+            }
+
+            _journal.Append(new SideEffectEntry { Key = key, ArgumentsHash = hash, State = "completed", ResultJson = BrowserJournal.Entry("browser_type", typed.Page.Url) });
+            _stall.Act(turnId, typed.Page.Tab);
+            var execution = PageResult(typed.Page, _stall.Observe(turnId, typed.Page.Tab, typed.Page.Tree));
+            var body = JObject.Parse(execution.ContentJson);
+            body["result"]["actual"] = typed.Actual;
+            execution.ContentJson = body.ToString(Newtonsoft.Json.Formatting.None);
+            return execution;
+        }
+
+        private static async Task<BrowserTarget> DescribeAsync(IBrowserPages pages, string tab, int snapshot, string reference, CancellationToken cancellationToken)
+        {
+            try
+            {
+                return await pages.DescribeAsync(tab, snapshot, reference, cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception)
+            {
+                return BrowserTarget.Fail(BrowserProbeCode.Closed);
+            }
+        }
+
+        private static bool BrowserRef(JObject args, out string tab, out int snapshot, out string reference, out string problem)
+        {
+            tab = ((string)args["tab"] ?? string.Empty).Trim();
+            reference = ((string)args["ref"] ?? string.Empty).Trim();
+            snapshot = (int?)args["snapshot"] ?? 0;
+            problem = string.Empty;
+            if (tab.Length == 0 || reference.Length == 0 || snapshot < 1)
+            {
+                problem = "Pass the tab, the latest snapshot number, and a ref from that snapshot.";
+                return false;
+            }
+
+            return true;
+        }
+
+        private static string ClickBody(BrowserTarget target)
+        {
+            var label = target.Role ?? string.Empty;
+            var name = (target.Name ?? string.Empty).Replace("\r", " ").Replace("\n", " ").Trim();
+            if (name.Length > 0)
+            {
+                label += " \"" + name + "\"";
+            }
+
+            return label + "\n" + (target.Url ?? string.Empty);
+        }
+
+        private static ToolExecution PageResult(BrowserPage page, bool stalled)
+        {
+            var result = new JObject
+            {
+                ["tab"] = page.Tab,
+                ["snapshot"] = page.Snapshot,
+                ["url"] = page.Url,
+                ["truncated"] = page.Truncated,
+                ["tree"] = page.Tree,
+            };
+            if (stalled)
+            {
+                result["message"] = "The same snapshot was read three times. Stop and answer from this page.";
+            }
+
+            var json = new JObject
+            {
+                ["schema_version"] = 1,
+                ["status"] = stalled ? "stopped" : "completed",
+                ["result"] = result,
+            }.ToString(Newtonsoft.Json.Formatting.None);
+            return new ToolExecution { Status = stalled ? "stopped" : "completed", ContentJson = json, SideEffect = false };
+        }
+
+        private static string BrowserMessage(string error)
+        {
+            switch (error)
+            {
+                case BrowserProbeCode.Missing: return "The agent browser is unavailable.";
+                case BrowserProbeCode.Policy: return "Remote debugging is blocked by policy.";
+                case BrowserProbeCode.Launch: return "The browser could not be started.";
+                case BrowserProbeCode.Port: return "The browser did not open a debugging port.";
+                case BrowserProbeCode.Closed: return "The browser connection closed.";
+                case "tab": return "That tab is not open. Call browser_open again.";
+                case "snapshot": return BrowserAction.StaleRef;
+                case "visible": return "That element is not visible. Read the page again.";
+                case "editable": return "That element is not an editable field.";
+                case "sensitive": return BrowserAction.SensitiveField;
+                default: return string.IsNullOrEmpty(error) ? "The browser failed." : error;
+            }
         }
 
         private static ToolExecution Done(string json)

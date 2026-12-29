@@ -40,6 +40,7 @@ namespace ArniLite
             var readme = AboutReadme.LoadAsync(AppDirectory(), _readme.Token);
             if (DataContext is MainViewModel model)
             {
+                model.AgentBrowser.Refresh();
                 await model.Preferences.RefreshAsync();
             }
 

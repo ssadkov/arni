@@ -27,6 +27,9 @@
     <ProjectReference Include="..\ArniLite.Windows\ArniLite.Windows.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <Resource Include="UI\ArniLogo.png" />
+  </ItemGroup>
+  <ItemGroup>
     <EmbeddedResource Include="..\..\README.md">
       <LogicalName>ArniLite.README.md</LogicalName>
     </EmbeddedResource>

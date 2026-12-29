@@ -56,6 +56,7 @@ namespace ArniLite
         private bool _inputLocked;
         private readonly HttpClient _mcpHttp = new HttpClient { Timeout = Timeout.InfiniteTimeSpan };
         private Func<IReadOnlyList<McpEndpoint>> _mcpEndpoints = () => Array.Empty<McpEndpoint>();
+        private Func<IBrowserPages> _browserPages = () => null;
         private string _attachmentError = string.Empty;
         private int _pastedImages;
 
@@ -179,6 +180,16 @@ namespace ArniLite
         public void ConfigureMcp(Func<IReadOnlyList<McpEndpoint>> endpoints)
         {
             _mcpEndpoints = endpoints ?? (() => Array.Empty<McpEndpoint>());
+        }
+
+        public void UseBrowser(Func<IBrowserPages> pages)
+        {
+            _browserPages = pages ?? (() => null);
+        }
+
+        private IBrowserPages BrowserPages()
+        {
+            return _browserPages == null ? null : _browserPages();
         }
         public string ChatTitle
         {
@@ -556,7 +567,8 @@ namespace ArniLite
             }
 
             var project = !string.IsNullOrEmpty(lane.Workspace.Root);
-            return await _api.CompleteAsync(token, model, "arni-lite:" + lane.ChatId, messages, withTools, onDelta, cancellationToken, lane.Background ? null : lane.Mcp?.ToOpenAiTools(), lane.Background, project).ConfigureAwait(true);
+            var extra = lane.Background ? null : ToolSchemas.MergeBrowser(lane.Mcp?.ToOpenAiTools(), BrowserPages() != null);
+            return await _api.CompleteAsync(token, model, "arni-lite:" + lane.ChatId, messages, withTools, onDelta, cancellationToken, extra, lane.Background, project).ConfigureAwait(true);
         }
 
         public Task<bool> ApproveAsync(string title, string body, CancellationToken cancellationToken)
@@ -1646,6 +1658,11 @@ namespace ArniLite
             if (detail == AgentOrchestrator.NeedsAttention)
             {
                 return StringCatalog.Get("AutomationNeedsAttentionDetail");
+            }
+
+            if (detail == AgentOrchestrator.SnapshotUnchanged)
+            {
+                return StringCatalog.Get("BrowserSnapshotStopped");
             }
 
             return detail;

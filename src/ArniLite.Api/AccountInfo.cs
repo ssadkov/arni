@@ -24,6 +24,30 @@ namespace ArniLite.Api
         public string BonusSummary { get; private set; } = string.Empty;
         public IList<string> BonusLimits { get; } = new List<string>();
         public bool HasBonus => BonusSummary.Length > 0;
+        public bool HasActiveTariffPlan { get; private set; }
+        public bool ShowLegacySummary => !HasActiveTariffPlan;
+        public bool ShowTopUp { get; private set; } = true;
+        public string PlanHeaderTitle { get; private set; } = string.Empty;
+        public string PlanUntilShort { get; private set; } = string.Empty;
+        public bool HasPlanUntilShort => PlanUntilShort.Length > 0;
+        public int PeriodRemainingPercent { get; private set; }
+        public string PeriodRemainingPercentText => $"{PeriodRemainingPercent}%";
+        public string PeriodLevel { get; private set; } = "ok";
+        public string PeriodMeta { get; private set; } = string.Empty;
+        public bool HasPeriodMeta => PeriodMeta.Length > 0;
+        public string ExtraBalanceText { get; private set; } = string.Empty;
+        public bool HasExtraBalance => ExtraBalanceText.Length > 0;
+        public bool HasAmazonBonus { get; private set; }
+        public bool ShowAmazonBar { get; private set; }
+        public int AmazonRemainingPercent { get; private set; }
+        public string AmazonValueText { get; private set; } = string.Empty;
+        public string AmazonLevel { get; private set; } = "bonus";
+        public IList<AccountWindowRow> PlanWindows { get; } = new List<AccountWindowRow>();
+        public bool HasPlanWindows => PlanWindows.Count > 0;
+        public string FooterStepsText { get; private set; } = string.Empty;
+        public bool HasFooterSteps => FooterStepsText.Length > 0;
+        public string PaidAccessWarning { get; private set; } = string.Empty;
+        public bool HasPaidAccessWarning => PaidAccessWarning.Length > 0;
         public IList<string> PanelLines { get; } = new List<string>();
         public IList<AccountWindowRow> Windows { get; } = new List<AccountWindowRow>();
         public AccountInfo Relocalize() => Parse(_source);
@@ -36,6 +60,8 @@ namespace ArniLite.Api
             if (user == null) throw new FormatException(StringCatalog.Get("InvalidAccount"));
             var budget = user["budget"] as JObject;
             var free = user["freeSteps"] as JObject;
+            var tariffPlan = user["tariffPlan"] as JObject;
+            var plansOpen = (bool?)user["plansOpen"] == true;
             var rates = user["billingRates"] as JObject ?? root["billingRates"] as JObject;
             var info = new AccountInfo
             {
@@ -76,7 +102,7 @@ namespace ArniLite.Api
                 }
             }
             if (info.LimitLines.Count == 0) info.LimitLines.Add(StringCatalog.Get("NoLimits"));
-            FillPanel(info, budget, free, rates);
+            FillPanel(info, budget, free, tariffPlan, plansOpen, rates);
             return info;
         }
 
@@ -118,29 +144,144 @@ namespace ArniLite.Api
                 BonusLimits.Add(StringCatalog.Get(resource, Money(Math.Min(balance, remaining.Value), rates)));
         }
 
-        private static void FillPanel(AccountInfo info, JObject? budget, JObject? free, JObject? rates)
+        private static void FillPanel(AccountInfo info, JObject? budget, JObject? free, JObject? tariffPlan, bool plansOpen, JObject? rates)
         {
             var mainBalance = 0L;
-            var available = 0L;
-            var limitKind = 0;
             var active = false;
+            var limitsEnabled = (bool?)budget?["limitsEnabled"] != false;
             if (budget != null)
             {
                 var balance = Math.Max(0, Number(budget["balanceMicros"]) ?? 0);
                 active = (bool?)budget["enabled"] == true && (bool?)budget["expired"] != true;
                 mainBalance = active ? balance : 0;
-                available = mainBalance;
-                if (active)
-                {
-                    ConsiderWindow(budget["fiveHour"] as JObject, 1, ref available, ref limitKind);
-                    ConsiderWindow(budget["weekly"] as JObject, 2, ref available, ref limitKind);
-                }
             }
+
+            var activePlan = IsActiveTariffPlan(tariffPlan) ? tariffPlan : null;
+            info.HasActiveTariffPlan = activePlan != null;
+            info.ShowTopUp = !plansOpen || activePlan != null;
 
             var bonusBalance = budget?["bonus"] is JObject bonus
                 ? info.FillBonus(bonus, (bool?)budget["enabled"] == true, rates)
                 : 0;
-            info.BalanceText = StringCatalog.Get(info.HasBonus ? "AccountMainBalance" : "AccountBalance", Money(mainBalance, rates));
+
+            var stepsRemaining = Number(free?["remaining"]);
+            var stepsLimit = Number(free?["limit"]);
+
+            if (activePlan != null)
+            {
+                var planTitle = Text(activePlan["title"]);
+                if (planTitle.Length == 0) planTitle = info.Plan;
+                info.PlanHeaderTitle = StringCatalog.Get("AccountPlanHeader", planTitle);
+                if (TryDate(activePlan["paidUntil"], out var paidUntil))
+                {
+                    info.PlanUntilShort = StringCatalog.Get("AccountPlanUntilShort", paidUntil.ToLocalTime().ToString("d MMM yyyy", StringCatalog.Culture));
+                }
+
+                var periodLeft = Math.Max(0L, Number(activePlan["periodLeftMicros"]) ?? 0);
+                var periodGranted = Math.Max(0L, Number(activePlan["periodGrantedMicros"]) ?? 0);
+                var periodPct = RemainingPercent(periodLeft, periodGranted);
+                info.PeriodRemainingPercent = periodPct;
+                info.PeriodLevel = periodPct <= 0 ? "exhausted" : periodPct <= 20 ? "warning" : "ok";
+                if (TryDate(activePlan["periodEndsAt"], out var periodEndsAt))
+                {
+                    info.PeriodMeta = StringCatalog.Get("AccountPlanRenewsAt", periodEndsAt.ToLocalTime().ToString("d MMMM yyyy", StringCatalog.Culture));
+                }
+                if (active && mainBalance > 0)
+                {
+                    info.ExtraBalanceText = StringCatalog.Get("AccountExtraTopUp", Money(mainBalance, rates));
+                }
+
+                var amazonLeft = Math.Max(0L, Number(activePlan["amazonLeftMicros"]) ?? 0);
+                var amazonGranted = Math.Max(0L, Number(activePlan["amazonGrantedMicros"]) ?? 0);
+                if (amazonLeft > 0)
+                {
+                    info.HasAmazonBonus = true;
+                    if (amazonGranted > 0)
+                    {
+                        var amazonPct = RemainingPercent(amazonLeft, amazonGranted);
+                        info.ShowAmazonBar = true;
+                        info.AmazonRemainingPercent = amazonPct;
+                        info.AmazonValueText = $"{amazonPct}%";
+                        info.AmazonLevel = amazonPct <= 0 ? "exhausted" : amazonPct <= 20 ? "warning" : "bonus";
+                    }
+                    else
+                    {
+                        info.ShowAmazonBar = false;
+                        info.AmazonValueText = Money(amazonLeft, rates);
+                    }
+                }
+
+                if (budget != null && limitsEnabled)
+                {
+                    AddPlanWindowRow(info, StringCatalog.Get("FiveHours"), budget["fiveHour"] as JObject);
+                    AddPlanWindowRow(info, StringCatalog.Get("AccountWindowWeek"), budget["weekly"] as JObject);
+                }
+                if (budget != null && ((bool?)budget["expired"] == true || (bool?)budget["enabled"] != true))
+                {
+                    var state = (bool?)budget["expired"] == true ? StringCatalog.Get("AccountAccessExpired") : StringCatalog.Get("AccountAccessPaused");
+                    info.PaidAccessWarning = StringCatalog.Get("AccountPaidAccess", state);
+                }
+                if (stepsRemaining.HasValue && stepsLimit.HasValue)
+                {
+                    info.FooterStepsText = StringCatalog.Get("AccountSteps", stepsRemaining.Value, stepsLimit.Value);
+                }
+
+                var available = mainBalance + periodLeft;
+                var limitKind = 0;
+                JObject? limitingWindow = null;
+                if (limitsEnabled && budget != null)
+                {
+                    if (ConsiderPlanWindow(budget["fiveHour"] as JObject, 1, ref available, ref limitKind))
+                        limitingWindow = budget["fiveHour"] as JObject;
+                    if (ConsiderPlanWindow(budget["weekly"] as JObject, 2, ref available, ref limitKind))
+                        limitingWindow = budget["weekly"] as JObject;
+                }
+
+                if (bonusBalance > 0)
+                {
+                    info.ChipText = Money(mainBalance + bonusBalance, rates) + "*";
+                    info.ChipTooltip = StringCatalog.Get("AccountBonusTooltip", Money(bonusBalance, rates)) + "\n"
+                        + (info.Email.Length > 0 ? info.Email : StringCatalog.Get("AccountArni"));
+                }
+                else
+                {
+                    var limitShort = limitKind == 1 ? StringCatalog.Get("AccountShortFiveHours")
+                        : limitKind == 2 ? StringCatalog.Get("AccountShortWeek")
+                        : string.Empty;
+                    var winPct = limitingWindow != null ? WindowRemainingPercent(limitingWindow) : (int?)null;
+                    info.ChipText = StringCatalog.Get("AccountChipPlan", planTitle, periodPct)
+                        + (limitShort.Length > 0 && winPct.HasValue && winPct.Value < periodPct ? $" ({limitShort}: {winPct.Value}%)" : string.Empty);
+                    var headerTip = StringCatalog.Get("AccountPlanTooltip", planTitle, periodPct);
+                    info.ChipTooltip = info.Email.Length > 0 ? headerTip + "\n" + info.Email : headerTip;
+                }
+                return;
+            }
+
+            var availableLegacy = mainBalance;
+            var legacyLimitKind = 0;
+            if (active && budget != null && limitsEnabled)
+            {
+                ConsiderWindow(budget["fiveHour"] as JObject, 1, ref availableLegacy, ref legacyLimitKind);
+                ConsiderWindow(budget["weekly"] as JObject, 2, ref availableLegacy, ref legacyLimitKind);
+            }
+
+            if (tariffPlan != null)
+            {
+                var planTitle = Text(tariffPlan["title"]);
+                if (planTitle.Length == 0) planTitle = info.Plan;
+                var endedText = TryDate(tariffPlan["paidUntil"], out var ended)
+                    ? " " + ended.ToLocalTime().ToString("d MMMM yyyy", StringCatalog.Culture)
+                    : string.Empty;
+                info.BalanceText = StringCatalog.Get("AccountPlanExpiredHeader", planTitle, endedText);
+                if (mainBalance > 0)
+                {
+                    info.PanelLines.Add(StringCatalog.Get("AccountBalance", Money(mainBalance, rates)));
+                }
+            }
+            else
+            {
+                info.BalanceText = StringCatalog.Get(info.HasBonus ? "AccountMainBalance" : "AccountBalance", Money(mainBalance, rates));
+            }
             if (budget != null && TryDate(budget["validUntil"], out var until))
             {
                 info.PanelLines.Add(until.UtcDateTime.Year >= 2099
@@ -149,14 +290,15 @@ namespace ArniLite.Api
             }
             if (active)
             {
-                info.PanelLines.Add(limitKind == 0
-                    ? StringCatalog.Get("AccountAvailableBalance", Money(available, rates))
-                    : StringCatalog.Get("AccountAvailableLimited", Money(available, rates), limitKind == 1 ? StringCatalog.Get("FiveHours") : StringCatalog.Get("AccountWindowWeek")));
+                info.PanelLines.Add(legacyLimitKind == 0
+                    ? StringCatalog.Get("AccountAvailableBalance", Money(availableLegacy, rates))
+                    : StringCatalog.Get("AccountAvailableLimited", Money(availableLegacy, rates), legacyLimitKind == 1 ? StringCatalog.Get("FiveHours") : StringCatalog.Get("AccountWindowWeek")));
             }
-            var plan = info.Plan == "FREE" || info.Plan.Length == 0 ? StringCatalog.Get("AccountFreePlan") : info.Plan;
-            info.PanelLines.Add(StringCatalog.Get("AccountPlan", plan));
-            var stepsRemaining = Number(free?["remaining"]);
-            var stepsLimit = Number(free?["limit"]);
+            if (tariffPlan == null)
+            {
+                var plan = info.Plan == "FREE" || info.Plan.Length == 0 ? StringCatalog.Get("AccountFreePlan") : info.Plan;
+                info.PanelLines.Add(StringCatalog.Get("AccountPlan", plan));
+            }
             if (stepsRemaining.HasValue && stepsLimit.HasValue)
             {
                 info.PanelLines.Add(StringCatalog.Get("AccountSteps", stepsRemaining.Value, stepsLimit.Value));
@@ -166,8 +308,11 @@ namespace ArniLite.Api
                 var state = (bool?)budget["expired"] == true ? StringCatalog.Get("AccountAccessExpired")
                     : (bool?)budget["enabled"] == true ? StringCatalog.Get("AccountAccessActive") : StringCatalog.Get("AccountAccessPaused");
                 info.PanelLines.Add(StringCatalog.Get("AccountPaidAccess", state));
-                AddWindowRow(info, StringCatalog.Get("FiveHours"), budget["fiveHour"] as JObject, rates, mainBalance);
-                AddWindowRow(info, StringCatalog.Get("AccountWindowWeek"), budget["weekly"] as JObject, rates, mainBalance);
+                if (limitsEnabled)
+                {
+                    AddWindowRow(info, StringCatalog.Get("FiveHours"), budget["fiveHour"] as JObject, rates, mainBalance);
+                    AddWindowRow(info, StringCatalog.Get("AccountWindowWeek"), budget["weekly"] as JObject, rates, mainBalance);
+                }
             }
 
             info.ChipText = Money(mainBalance + bonusBalance, rates);
@@ -177,6 +322,65 @@ namespace ArniLite.Api
                 info.ChipText += "*";
                 info.ChipTooltip = StringCatalog.Get("AccountBonusTooltip", Money(bonusBalance, rates)) + "\n" + info.ChipTooltip;
             }
+        }
+
+        private static bool IsActiveTariffPlan(JObject? plan)
+        {
+            if (plan == null) return false;
+            if (plan["active"] != null) return (bool?)plan["active"] == true;
+            return TryDate(plan["paidUntil"], out var paidUntil) && paidUntil > DateTimeOffset.UtcNow;
+        }
+
+        private static int RemainingPercent(long leftMicros, long grantedMicros)
+        {
+            if (grantedMicros <= 0) return 0;
+            return Math.Max(0, Math.Min(100, (int)Math.Round(leftMicros * 100.0 / grantedMicros)));
+        }
+
+        private static bool ConsiderPlanWindow(JObject? window, int kind, ref long available, ref int limitKind)
+        {
+            if (window == null) return false;
+            var limit = Number(window["limitMicros"]);
+            var used = Number(window["usedMicros"]);
+            long remaining;
+            if (limit.HasValue && used.HasValue) remaining = Math.Max(0L, limit.Value - used.Value);
+            else remaining = Number(window["remainingMicros"]) ?? long.MaxValue;
+            if (remaining < available)
+            {
+                available = remaining;
+                limitKind = kind;
+                return true;
+            }
+            return false;
+        }
+
+        private static int? WindowRemainingPercent(JObject window)
+        {
+            var limit = Number(window["limitMicros"]);
+            var used = Number(window["usedMicros"]);
+            if (!limit.HasValue || !used.HasValue) return null;
+            return RemainingPercent(Math.Max(0L, limit.Value - used.Value), limit.Value);
+        }
+
+        private static void AddPlanWindowRow(AccountInfo info, string title, JObject? window)
+        {
+            if (window == null) return;
+            var used = Number(window["usedMicros"]);
+            var limit = Number(window["limitMicros"]);
+            if (!used.HasValue || !limit.HasValue) return;
+            var remPct = RemainingPercent(Math.Max(0L, limit.Value - used.Value), limit.Value);
+            var reset = TryDate(window["resetsAt"], out var resets)
+                ? StringCatalog.Get("AccountWindowReset", resets.ToLocalTime().ToString("ddd HH:mm", StringCatalog.Culture))
+                : StringCatalog.Get("AccountWindowNotStarted");
+            info.PlanWindows.Add(new AccountWindowRow
+            {
+                Title = title,
+                Percent = remPct,
+                PercentText = $"{remPct}%",
+                Meta = reset,
+                ShowBar = true,
+                Level = remPct <= 0 ? "exhausted" : remPct <= 20 ? "warning" : "ok",
+            });
         }
 
         private static void ConsiderWindow(JObject? window, int kind, ref long available, ref int limitKind)
@@ -282,6 +486,10 @@ namespace ArniLite.Api
 
         public sealed class AccountWindowRow
         {
+            public string Title { get; set; } = string.Empty;
+            public string PercentText { get; set; } = string.Empty;
+            public double Percent { get; set; }
+            public string Meta { get; set; } = string.Empty;
             public string Text { get; set; } = string.Empty;
             public double BarPixels { get; set; }
             public bool ShowBar { get; set; }

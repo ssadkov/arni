@@ -742,4 +742,34 @@
   <data name="DeepSeekBonusFiveHours" xml:space="preserve"><value>5 сағатқа {0} қолжетімді</value></data>
   <data name="DeepSeekBonusWeek" xml:space="preserve"><value>Аптаға {0} қолжетімді</value></data>
   <data name="ModelBonus" xml:space="preserve"><value>Бонус</value></data>
+  <data name="AgentBrowser" xml:space="preserve"><value>Агент браузері</value></data>
+  <data name="AgentBrowserHint" xml:space="preserve"><value>Edge немесе Chrome жеке терезесі мен жеке профилі. Негізгі профильдегі пошта, банк және сақталған құпиясөздер агентке көрінбейді.</value></data>
+  <data name="AgentBrowserEnable" xml:space="preserve"><value>Агент браузерін қосу</value></data>
+  <data name="AgentBrowserChoose" xml:space="preserve"><value>Браузер</value></data>
+  <data name="AgentBrowserCheck" xml:space="preserve"><value>Қосылымды тексеру</value></data>
+  <data name="AgentBrowserMissing" xml:space="preserve"><value>Edge және Chrome табылмады, сондықтан агент браузері қолжетімсіз.</value></data>
+  <data name="AgentBrowserPolicy" xml:space="preserve"><value>RemoteDebuggingAllowed саясаты бұл браузердің жөндеуін тоқтатады.</value></data>
+  <data name="AgentBrowserPort" xml:space="preserve"><value>Браузер жөндеу портын ашпады.</value></data>
+  <data name="AgentBrowserClosed" xml:space="preserve"><value>Браузермен байланыс жабылды.</value></data>
+  <data name="AgentBrowserLaunch" xml:space="preserve"><value>Браузер іске қосылмады.</value></data>
+  <data name="AgentBrowserVersion" xml:space="preserve"><value>Нұсқа: {0}</value></data>
+  <data name="BrowserOpenTitle" xml:space="preserve"><value>Бетті ашу</value></data>
+  <data name="BrowserSnapshotStopped" xml:space="preserve"><value>Бет өзгермеді, сондықтан жүріс тоқтады.</value></data>
+  <data name="BrowserClickTitle" xml:space="preserve"><value>Басу</value></data>
+  <data name="BrowserTypeTitle" xml:space="preserve"><value>Мәтін енгізу</value></data>
+  <data name="BillingPlan" xml:space="preserve"><value>Тариф</value></data>
+  <data name="AccountPlanHeader" xml:space="preserve"><value>«{0}» тарифі</value></data>
+  <data name="AccountPlanExpiredHeader" xml:space="preserve"><value>«{0}» тарифі аяқталды{1}</value></data>
+  <data name="AccountPlanUntilShort" xml:space="preserve"><value>{0} дейін</value></data>
+  <data name="AccountPlanPeriodTitle" xml:space="preserve"><value>Негізгі лимит · 30 күн</value></data>
+  <data name="AccountPlanRenewsAt" xml:space="preserve"><value>{0} жаңарады</value></data>
+  <data name="AccountExtraTopUp" xml:space="preserve"><value>Қосымша баланс: {0}</value></data>
+  <data name="AccountAmazonBonusTitle" xml:space="preserve"><value>Amazon бонусы</value></data>
+  <data name="AccountAmazonBonusFree" xml:space="preserve"><value>Тегін</value></data>
+  <data name="AccountAmazonBonusHint" xml:space="preserve"><value>Amazon модельдерінде бірінші жұмсалады</value></data>
+  <data name="AccountCurrentLimits" xml:space="preserve"><value>Ағымдағы лимиттер</value></data>
+  <data name="AccountChipPlan" xml:space="preserve"><value>{0} · {1}% қалды</value></data>
+  <data name="AccountPlanTooltip" xml:space="preserve"><value>«{0}» тарифі · {1}% қалды</value></data>
+  <data name="AccountShortFiveHours" xml:space="preserve"><value>5 сағ</value></data>
+  <data name="AccountShortWeek" xml:space="preserve"><value>апта</value></data>
 </root>

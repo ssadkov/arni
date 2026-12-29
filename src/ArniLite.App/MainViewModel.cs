@@ -63,6 +63,8 @@ namespace ArniLite
             BindAutomations();
             _publicDownloads.DefaultRequestHeaders.UserAgent.ParseAdd("Arni/" + AppVersion.Display);
             var downloads = new VerifiedDownload(_publicDownloads);
+            AgentBrowser = new AgentBrowserViewModel(os, Preferences.Store, () => new EdgeChromeBrowser());
+            Chat.UseBrowser(() => AgentBrowser.Pages);
             Dictation = new DictationViewModel(Preferences.Store, downloads, text => Chat.Draft = string.IsNullOrWhiteSpace(Chat.Draft) ? text : Chat.Draft.TrimEnd() + " " + text, () => !Chat.IsBusy);
             Updates = new UpdatesViewModel(Preferences.Store, downloads, os, () => !Chat.HasRunningTurn && !Dictation.IsActive && !_busy, Chat.SaveDraftForRestart);
             Dictation.StateChanged += (_, _) => { Chat.SetInputLocked(Dictation.BlocksInput); Updates.Changed(); (SignOutCommand as RelayCommand)?.Raise(); };
@@ -122,9 +124,10 @@ namespace ArniLite
         public ChatSession Chat { get; }
         public AutomationListViewModel Automations { get; }
         public PreferencesViewModel Preferences { get; }
+        public AgentBrowserViewModel AgentBrowser { get; }
         public DictationViewModel Dictation { get; }
         public UpdatesViewModel Updates { get; }
-        public void DisposeFeatures() { Dictation.Dispose(); Updates.Dispose(); _publicDownloads.Dispose(); _telegramHttp?.Dispose(); }
+        public void DisposeFeatures() { AgentBrowser.Dispose(); Dictation.Dispose(); Updates.Dispose(); _publicDownloads.Dispose(); _telegramHttp?.Dispose(); }
 
         private void BindAutomations()
         {

@@ -99,6 +99,48 @@ namespace ArniLite.UnitTests
                 ApiErrorText.ForUser("thinkingmachines/inkling-2-small:free is only available on agentic harnesses."));
         }
 
+        [Fact]
+        public void ActiveTariffPlanPopulatesPercentCardsAndChip()
+        {
+            var account = AccountInfo.Parse("{\"user\":{\"email\":\"mail@sheremetev.info\",\"authProvider\":\"google\",\"plansOpen\":true,"
+                + "\"tariffPlan\":{\"id\":\"entry\",\"title\":\"Старт\",\"active\":true,\"paidUntil\":\"2099-01-17T00:00:00Z\","
+                + "\"periodEndsAt\":\"2099-01-17T00:00:00Z\",\"periodLeftMicros\":1000000,\"periodGrantedMicros\":1000000,"
+                + "\"amazonLeftMicros\":500000,\"amazonGrantedMicros\":500000},"
+                + "\"budget\":{\"enabled\":true,\"expired\":false,\"balanceMicros\":0,\"limitsEnabled\":true,"
+                + "\"fiveHour\":{\"usedMicros\":0,\"limitMicros\":500000,\"requests\":0,\"requestLimit\":50,\"resetsAt\":null},"
+                + "\"weekly\":{\"usedMicros\":0,\"limitMicros\":1500000,\"requests\":0,\"requestLimit\":200,\"resetsAt\":null}},"
+                + "\"freeSteps\":{\"remaining\":150,\"limit\":150}}}");
+            Assert.True(account.HasActiveTariffPlan);
+            Assert.True(account.ShowTopUp);
+            Assert.Equal("Старт · осталось 100%", account.ChipText);
+            Assert.Equal("Тариф «Старт»", account.PlanHeaderTitle);
+            Assert.Equal(100, account.PeriodRemainingPercent);
+            Assert.Equal("100%", account.PeriodRemainingPercentText);
+            Assert.True(account.HasAmazonBonus);
+            Assert.Equal(100, account.AmazonRemainingPercent);
+            Assert.Equal("100%", account.AmazonValueText);
+            Assert.Equal(2, account.PlanWindows.Count);
+            Assert.Equal("Бесплатные шаги: 150 из 150", account.FooterStepsText);
+        }
+
+        [Fact]
+        public void TighterShortWindowAppearsInTariffChipAndPlansOpenHidesTopUpWhenNoPlan()
+        {
+            var tighter = AccountInfo.Parse("{\"user\":{\"email\":\"u@example.com\",\"plansOpen\":true,"
+                + "\"tariffPlan\":{\"id\":\"entry\",\"title\":\"Старт\",\"active\":true,\"paidUntil\":\"2099-01-17T00:00:00Z\","
+                + "\"periodEndsAt\":\"2099-01-17T00:00:00Z\",\"periodLeftMicros\":800000,\"periodGrantedMicros\":1000000,"
+                + "\"amazonLeftMicros\":0,\"amazonGrantedMicros\":500000},"
+                + "\"budget\":{\"enabled\":true,\"expired\":false,\"balanceMicros\":0,\"limitsEnabled\":true,"
+                + "\"fiveHour\":{\"usedMicros\":410000,\"limitMicros\":500000,\"requests\":10,\"requestLimit\":50,\"resetsAt\":\"2099-01-01T12:00:00Z\"},"
+                + "\"weekly\":{\"usedMicros\":410000,\"limitMicros\":1500000,\"requests\":10,\"requestLimit\":200,\"resetsAt\":\"2099-01-05T12:00:00Z\"}}}}");
+            Assert.Equal("Старт · осталось 80% (5 ч: 18%)", tighter.ChipText);
+            Assert.False(tighter.HasAmazonBonus);
+
+            var noPlan = AccountInfo.Parse("{\"user\":{\"email\":\"u@example.com\",\"plansOpen\":true,\"tariffPlan\":null,\"budget\":null}}");
+            Assert.False(noPlan.HasActiveTariffPlan);
+            Assert.False(noPlan.ShowTopUp);
+        }
+
         private sealed class JsonHandler : HttpMessageHandler
         {
             private readonly string _body;
