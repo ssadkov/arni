@@ -533,6 +533,9 @@
   <data name="StreamInterrupted" xml:space="preserve">
     <value>Модель жауапты аяқтамай үзіп тастады. Хабарламаны қайта жіберіңіз немесе басқа модельді таңдаңыз.</value>
   </data>
+  <data name="CutToolCall" xml:space="preserve">
+    <value>Модель құрал шақыруын аяқтамай үзді. Орындалған жұмыс сақталды. «Жалғастыр» деп жазыңыз және сол әрекетті кішірек қадамдармен істеуді сұраңыз.</value>
+  </data>
   <data name="RepeatedToolFailure" xml:space="preserve">
     <value>Тоқтатылды: {0} құралы бірдей қатені екі рет қайтарды. Сұрауды нақтылаңыз немесе басқа модельді таңдаңыз.</value>
   </data>

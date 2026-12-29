@@ -533,6 +533,9 @@
   <data name="StreamInterrupted" xml:space="preserve">
     <value>Модель оборвала ответ, не закончив его. Отправьте сообщение ещё раз или выберите другую модель.</value>
   </data>
+  <data name="CutToolCall" xml:space="preserve">
+    <value>Модель оборвала вызов инструмента до конца. Сделанное сохранено. Напишите «продолжай» и попросите сделать то же самое меньшими шагами.</value>
+  </data>
   <data name="RepeatedToolFailure" xml:space="preserve">
     <value>Ход остановлен: инструмент {0} дважды вернул одну и ту же ошибку. Уточните запрос или выберите другую модель.</value>
   </data>

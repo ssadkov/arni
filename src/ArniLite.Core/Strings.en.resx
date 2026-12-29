@@ -533,6 +533,9 @@ to work on files with Arni.</value>
   <data name="StreamInterrupted" xml:space="preserve">
     <value>The model stopped before finishing its answer. Send the message again or choose another model.</value>
   </data>
+  <data name="CutToolCall" xml:space="preserve">
+    <value>The model cut off a tool call before it finished. The work so far is saved. Send “continue” and ask it to do the same thing in smaller steps.</value>
+  </data>
   <data name="RepeatedToolFailure" xml:space="preserve">
     <value>Stopped: the tool {0} returned the same error twice. Rephrase the request or choose another model.</value>
   </data>

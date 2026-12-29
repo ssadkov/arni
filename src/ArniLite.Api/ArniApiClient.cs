@@ -208,7 +208,7 @@ namespace ArniLite.Api
                 ["model"] = model,
                 ["messages"] = ToMessages(messages),
                 ["stream"] = true,
-                ["max_tokens"] = 4096,
+                ["max_tokens"] = 16000,
             };
             if (withTools)
             {

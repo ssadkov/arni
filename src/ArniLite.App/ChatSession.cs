@@ -229,7 +229,7 @@ namespace ArniLite
                 if (!string.IsNullOrEmpty(custom)) return custom;
                 foreach (var message in _lane.History)
                 {
-                    if (message.Role == "user" && !string.IsNullOrWhiteSpace(message.Content))
+                    if (message.Role == "user" && !string.IsNullOrWhiteSpace(message.Content) && message.Content != AgentOrchestrator.CutToolCallRetry)
                     {
                         var title = message.Content.Replace("\r", " ").Replace("\n", " ").Trim();
                         return title.Length > 70 ? title.Substring(0, 70) + "…" : title;
@@ -751,7 +751,7 @@ namespace ArniLite
                 AddRow(lane, user);
                 if (lane == _lane) Notify(nameof(ChatTitle));
                 BindCurrentChatFolder(lane);
-                var orchestrator = new AgentOrchestrator(new SystemClock(), new AgentLimits { MaxModelRounds = 40, MaxToolCalls = 60 });
+                var orchestrator = new AgentOrchestrator(new SystemClock(), new AgentLimits { MaxModelRounds = 40, MaxToolCalls = 60, MaxTurn = TimeSpan.FromMinutes(45) });
                 IToolExecutor tools = lane.Background
                     ? new BackgroundToolGate(lane.Tools, !string.IsNullOrEmpty(lane.Workspace.Root))
                     : lane.Tools;
@@ -1115,7 +1115,7 @@ namespace ArniLite
 
         private void AddRow(ChatLane lane, ChatMessage message)
         {
-            if (message.Role == "system")
+            if (message.Role == "system" || (message.Role == "user" && message.Content == AgentOrchestrator.CutToolCallRetry))
             {
                 return;
             }
@@ -2002,6 +2002,13 @@ namespace ArniLite
             if (detail.IndexOf(AgentOrchestrator.StreamInterrupted, StringComparison.Ordinal) >= 0)
             {
                 return StringCatalog.Get("StreamInterrupted");
+            }
+
+            if (detail.IndexOf(AgentOrchestrator.CutToolCallFailed, StringComparison.Ordinal) >= 0
+                || detail.IndexOf("not complete JSON", StringComparison.Ordinal) >= 0
+                || detail.IndexOf("output limit", StringComparison.Ordinal) >= 0)
+            {
+                return StringCatalog.Get("CutToolCall");
             }
 
             if (detail.StartsWith(AgentOrchestrator.RepeatedToolFailure, StringComparison.Ordinal))

@@ -155,6 +155,7 @@ namespace ArniLite.Core
             // Tool name plus its error text; a model that repeats a call the tool already rejected
             // with the same error is not learning from it (2026-11-23: the same TickTick validation error twice).
             var failures = new HashSet<string>(StringComparer.Ordinal);
+            var cutRetries = 0;
             while (result.ModelRounds < _limits.MaxModelRounds)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -174,6 +175,21 @@ namespace ArniLite.Core
                     ToolCalls = turn.ToolCalls ?? new List<ToolCallRecord>(),
                 });
 
+                if (IsCutToolTurn(turn))
+                {
+                    history.RemoveAt(history.Count - 1);
+                    if (cutRetries == 0)
+                    {
+                        cutRetries++;
+                        history.Add(new ChatMessage { Role = "user", Content = CutToolCallRetry });
+                        continue;
+                    }
+
+                    result.Status = "failed";
+                    result.Detail = CutToolCallFailed;
+                    return result;
+                }
+
                 if (!string.IsNullOrEmpty(turn.Error))
                 {
                     result.Status = "failed";
@@ -191,7 +207,7 @@ namespace ArniLite.Core
                 if (string.Equals(turn.FinishReason, "length", StringComparison.Ordinal))
                 {
                     result.Status = "failed";
-                    result.Detail = "The model hit the output limit before a finished tool call. Nothing was executed.";
+                    result.Detail = CutToolCallFailed;
                     return result;
                 }
 
@@ -278,6 +294,31 @@ namespace ArniLite.Core
 
         /// <summary>Detail of a turn whose model stream ended without a finish event.</summary>
         public const string StreamInterrupted = "The model stream ended before a completed event.";
+
+        /// <summary>Hidden user turn that asks the model to resend a tool call whose JSON arguments were cut off.</summary>
+        public const string CutToolCallRetry = "The previous tool call was cut off before its JSON arguments were complete. Repeat that action with complete arguments. If a file is large, write it in smaller parts.";
+
+        /// <summary>Detail when a tool call is still incomplete after one retry.</summary>
+        public const string CutToolCallFailed = "The model cut off a tool call before its JSON arguments were complete.";
+
+        private static bool IsCutToolTurn(ModelTurn turn)
+        {
+            if (turn == null)
+            {
+                return false;
+            }
+
+            if (string.Equals(turn.FinishReason, "length", StringComparison.Ordinal))
+            {
+                return true;
+            }
+
+            var error = turn.Error ?? string.Empty;
+            return error.IndexOf("not complete JSON", StringComparison.Ordinal) >= 0
+                || error.IndexOf("arguments arrived", StringComparison.Ordinal) >= 0
+                || error.IndexOf("missing its id or name", StringComparison.Ordinal) >= 0
+                || error.IndexOf("JSON object", StringComparison.Ordinal) >= 0;
+        }
 
         private static readonly Regex ToolCallIdField = new Regex("\"tool_call_id\"\\s*:\\s*\"[^\"]*\",?", RegexOptions.CultureInvariant);
 

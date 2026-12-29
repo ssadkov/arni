@@ -68,6 +68,39 @@ namespace ArniLite.UnitTests
     public class AgentOrchestratorTests
     {
         [Fact]
+        public async Task RetriesOnceWhenToolArgumentsAreCutOff()
+        {
+            var history = new List<ChatMessage> { new ChatMessage { Role = "user", Content = "write the scene" } };
+            var tools = new RecordingTools();
+            var result = await new AgentOrchestrator(new SystemClock(), new AgentLimits()).RunAsync(
+                history,
+                true,
+                new ScriptedModel(
+                    new ModelTurn { Done = true, FinishReason = "tool_calls", Error = "Tool arguments are not complete JSON." },
+                    new ModelTurn { Done = true, FinishReason = "stop", Content = "scene written" }),
+                tools,
+                _ => { },
+                CancellationToken.None);
+            Assert.Equal("completed", result.Status);
+            Assert.Equal(0, tools.Calls);
+            Assert.Equal(AgentOrchestrator.CutToolCallRetry, history[1].Content);
+            Assert.Equal("scene written", history[2].Content);
+        }
+
+        [Fact]
+        public async Task StopsWhenACutToolCallRepeats()
+        {
+            var history = new List<ChatMessage> { new ChatMessage { Role = "user", Content = "write the scene" } };
+            var tools = new RecordingTools();
+            var cut = new ModelTurn { Done = true, FinishReason = "length", Content = "partial" };
+            var result = await new AgentOrchestrator(new SystemClock(), new AgentLimits()).RunAsync(
+                history, true, new ScriptedModel(cut, cut), tools, _ => { }, CancellationToken.None);
+            Assert.Equal("failed", result.Status);
+            Assert.Equal(AgentOrchestrator.CutToolCallFailed, result.Detail);
+            Assert.Equal(0, tools.Calls);
+        }
+
+        [Fact]
         public async Task DoesNotRunToolsWhenTheStreamIsInterrupted()
         {
             var history = new List<ChatMessage> { new ChatMessage { Role = "user", Content = "hi" } };
