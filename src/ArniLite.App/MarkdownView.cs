@@ -68,123 +68,181 @@ namespace ArniLite
             Children.Clear();
             var foreground = Light ? LightText : DarkText;
             var blocks = PlainMarkdown.Format(Source);
+            FlowDocument document = null!;
             for (var i = 0; i < blocks.Count; i++)
             {
                 var block = blocks[i];
+                if (block.Kind == MarkdownKind.Table)
+                {
+                    FlushDocument(document, foreground);
+                    document = null!;
+                    Children.Add(TableView(block, foreground));
+                    continue;
+                }
+
+                if (document == null)
+                {
+                    document = CreateDocument(foreground, InterfaceFont, 14);
+                }
+
                 if (block.Kind == MarkdownKind.Blank)
                 {
-                    Children.Add(new Border { Height = 8 });
+                    document.Blocks.Add(Spacer(8));
                     continue;
                 }
 
                 if (block.Kind == MarkdownKind.Rule)
                 {
-                    Children.Add(new Border
-                    {
-                        Height = 1,
-                        Margin = new Thickness(0, 6, 0, 6),
-                        Background = Light ? LightRule : DarkRule,
-                    });
+                    document.Blocks.Add(RuleBlock());
                     continue;
                 }
 
                 var previews = new List<Image>();
-                var paragraph = new Paragraph
+                document.Blocks.Add(CreateParagraph(block, foreground, previews));
+                for (var previewIndex = 0; previewIndex < previews.Count; previewIndex++)
                 {
-                    Margin = new Thickness(0),
-                    FontFamily = block.Kind == MarkdownKind.Table ? CodeFont : InterfaceFont,
-                    FontSize = FontSizeFor(block),
+                    document.Blocks.Add(new BlockUIContainer(previews[previewIndex])
+                    {
+                        Margin = new Thickness(0),
+                    });
+                }
+            }
+
+            FlushDocument(document, foreground);
+        }
+
+        private void FlushDocument(FlowDocument document, Brush foreground)
+        {
+            if (document == null || document.Blocks.Count == 0)
+            {
+                return;
+            }
+
+            var box = new FitRichTextBox
+            {
+                Document = document,
+                Foreground = foreground,
+                FontFamily = InterfaceFont,
+                FontSize = 14,
+                Margin = new Thickness(0),
+                WrapContent = true,
+            };
+            TranscriptSelection.Attach(box);
+            Children.Add(box);
+        }
+
+        private ScrollViewer TableView(MarkdownBlock block, Brush foreground)
+        {
+            var paragraph = CreateParagraph(block, foreground, new List<Image>());
+            var box = new FitRichTextBox
+            {
+                Document = CreateDocument(foreground, CodeFont, 13),
+                Foreground = foreground,
+                FontFamily = CodeFont,
+                FontSize = 13,
+                Margin = new Thickness(0),
+                WrapContent = false,
+            };
+            box.Document.Blocks.Add(paragraph);
+            box.Document.PageWidth = 4096;
+            TranscriptSelection.Attach(box);
+            return new ScrollViewer
+            {
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
+                VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
+                Content = box,
+                Margin = new Thickness(0, 4, 0, 6),
+            };
+        }
+
+        private static FlowDocument CreateDocument(Brush foreground, FontFamily font, double fontSize)
+        {
+            return new FlowDocument
+            {
+                PagePadding = new Thickness(0),
+                TextAlignment = TextAlignment.Left,
+                FontFamily = font,
+                FontSize = fontSize,
+                Foreground = foreground,
+            };
+        }
+
+        private Paragraph CreateParagraph(MarkdownBlock block, Brush foreground, List<Image> previews)
+        {
+            var paragraph = new Paragraph
+            {
+                Margin = new Thickness(0, block.Kind == MarkdownKind.Heading ? 8 : 0, 0, 2),
+                FontFamily = block.Kind == MarkdownKind.Table ? CodeFont : InterfaceFont,
+                FontSize = FontSizeFor(block),
+                Foreground = foreground,
+                TextAlignment = TextAlignment.Left,
+            };
+
+            for (var runIndex = 0; runIndex < block.Runs.Count; runIndex++)
+            {
+                var run = block.Runs[runIndex];
+                if (run.Break)
+                {
+                    paragraph.Inlines.Add(new LineBreak());
+                    continue;
+                }
+
+                var inline = new Run(run.Text)
+                {
+                    FontWeight = run.Bold || block.Kind == MarkdownKind.Heading ? FontWeights.SemiBold : FontWeights.Normal,
                     Foreground = foreground,
-                    TextAlignment = TextAlignment.Left,
                 };
-
-                for (var runIndex = 0; runIndex < block.Runs.Count; runIndex++)
+                if (run.Code && block.Kind != MarkdownKind.Table)
                 {
-                    var run = block.Runs[runIndex];
-                    if (run.Break)
-                    {
-                        paragraph.Inlines.Add(new LineBreak());
-                        continue;
-                    }
+                    inline.FontFamily = CodeFont;
+                }
 
-                    var inline = new Run(run.Text)
+                if (TryLocalOrWebLink(run.Link, out var uri))
+                {
+                    var link = new Hyperlink(inline)
                     {
-                        FontWeight = run.Bold || block.Kind == MarkdownKind.Heading ? FontWeights.SemiBold : FontWeights.Normal,
+                        NavigateUri = uri,
+                        Cursor = Cursors.Hand,
                         Foreground = foreground,
                     };
-                    if (run.Code && block.Kind != MarkdownKind.Table)
+                    link.Click += (_, args) =>
                     {
-                        inline.FontFamily = CodeFont;
+                        args.Handled = true;
+                        OpenTarget(uri);
+                    };
+                    paragraph.Inlines.Add(link);
+                    if (TryLocalImage(uri, out var preview))
+                    {
+                        previews.Add(PreviewImage(uri, preview));
                     }
-
-                    if (TryLocalOrWebLink(run.Link, out var uri))
-                    {
-                        var link = new Hyperlink(inline)
-                        {
-                            NavigateUri = uri,
-                            Cursor = Cursors.Hand,
-                            Foreground = foreground,
-                        };
-                        link.Click += (_, args) =>
-                        {
-                            args.Handled = true;
-                            OpenTarget(uri);
-                        };
-                        paragraph.Inlines.Add(link);
-                        if (TryLocalImage(uri, out var preview))
-                        {
-                            previews.Add(PreviewImage(uri, preview));
-                        }
-                    }
-                    else
-                    {
-                        paragraph.Inlines.Add(inline);
-                    }
-                }
-
-                var box = new FitRichTextBox
-                {
-                    Document = new FlowDocument(paragraph)
-                    {
-                        PagePadding = new Thickness(0),
-                        TextAlignment = TextAlignment.Left,
-                        FontFamily = paragraph.FontFamily,
-                        FontSize = paragraph.FontSize,
-                        Foreground = foreground,
-                    },
-                    Foreground = foreground,
-                    FontFamily = paragraph.FontFamily,
-                    FontSize = paragraph.FontSize,
-                    Margin = new Thickness(0, block.Kind == MarkdownKind.Heading ? 8 : 0, 0, 2),
-                    WrapContent = block.Kind != MarkdownKind.Table,
-                };
-                if (block.Kind == MarkdownKind.Table)
-                {
-                    box.Document.PageWidth = 4096;
-                }
-
-                TranscriptSelection.Attach(box);
-
-                if (block.Kind == MarkdownKind.Table)
-                {
-                    Children.Add(new ScrollViewer
-                    {
-                        HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
-                        VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
-                        Content = box,
-                        Margin = new Thickness(0, 4, 0, 6),
-                    });
                 }
                 else
                 {
-                    Children.Add(box);
-                }
-
-                for (var previewIndex = 0; previewIndex < previews.Count; previewIndex++)
-                {
-                    Children.Add(previews[previewIndex]);
+                    paragraph.Inlines.Add(inline);
                 }
             }
+
+            return paragraph;
+        }
+
+        private static BlockUIContainer Spacer(double height)
+        {
+            return new BlockUIContainer(new Border { Height = height })
+            {
+                Margin = new Thickness(0),
+            };
+        }
+
+        private BlockUIContainer RuleBlock()
+        {
+            return new BlockUIContainer(new Border
+            {
+                Height = 1,
+                Background = Light ? LightRule : DarkRule,
+            })
+            {
+                Margin = new Thickness(0, 6, 0, 6),
+            };
         }
 
         private static Image PreviewImage(Uri uri, BitmapImage source)

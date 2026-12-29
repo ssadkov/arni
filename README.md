@@ -6,7 +6,7 @@
 
 - Чаты по папке проекта и потоковый ответ модели. Папку можно привязать к открытому чату через «Без проекта» или панель «Файлы». Левую панель проектов можно растянуть от 10% до 50% ширины окна. По умолчанию сверху проект с самыми свежими чатами, внутри проекта чаты идут по изменению; проекты можно также упорядочить по алфавиту. В каждой папке сначала видно пять чатов, остальные открываются через «Показать ещё…». Чат или проект можно переименовать или отправить в архив правой кнопкой; вернуть архивные записи можно в настройках.
 - Копирование ответа целиком и отдельного блока кода. Кнопка на секунду становится галочкой.
-- Выделение текста в ответе и «Копировать в чат» цитатой.
+- Выделение текста в ответе, в том числе оформленного на нескольких строках, и «Копировать в чат» цитатой.
 - Запланировано: список задач, отдельная форма, история запусков, «Проверить в Arni», сводка в Telegram или копия результата в папку. Пока окно закрыто, пропущенный срок даёт один догон; при включённом фоне приложение остаётся в трее.
 - Вход через Яндекс или Google в браузере. Сессия хранится только у текущего пользователя Windows.
 - Счёт и лимиты аккаунта справа вверху: активный тариф и процент остатка в чипе и карточках (основной лимит, бонус Amazon, окна «5 часов» и «Неделя»), кнопки «Тариф» (`#plan`), «Пополнить», «Расходы» и выход. Звёздочка у суммы отмечает бонус DeepSeek.
@@ -30,7 +30,7 @@ Lightweight client for Windows 7 SP1 and newer. Arni chats, a project agent, and
 
 - Project chats with streaming model responses. Link a folder to an open chat from “No project” or the Files panel. Drag the left projects panel between 10% and 50% of the window width. By default the project with the newest chats stays on top, chats inside a project follow the last change, and projects can also be sorted alphabetically. Each folder first shows five chats, with “Show more…” for the rest. Right-click a chat or project to rename or archive it; restore archived items in Settings.
 - Copy a whole answer, or one code block. The button turns into a check for a moment.
-- Select reply text and “Copy to chat” as a quote.
+- Select reply text, including formatted text across lines, and “Copy to chat” as a quote.
 - Automations: task list, separate form, run history, “Check in Arni”, Telegram summary or a result file copy in a folder. A missed time while the window is closed produces one catch-up run; with background mode on, the app stays in the tray.
 - Sign-in with Yandex or Google in the browser. The session stays with the current Windows user.
 - Account balance and limits at the top right, with top-up, expenses, prices, and sign-out. An asterisk marks a balance that includes a DeepSeek bonus.
