@@ -10,7 +10,7 @@
 - Запланировано: список задач, отдельная форма, история запусков, «Проверить в Arni», сводка в Telegram или копия результата в папку. Пока окно закрыто, пропущенный срок даёт один догон; при включённом фоне приложение остаётся в трее.
 - Вход через Яндекс или Google в браузере. Сессия хранится только у текущего пользователя Windows.
 - Счёт и лимиты аккаунта справа вверху: активный тариф и процент остатка в чипе и карточках (основной лимит, бонус Amazon, окна «5 часов» и «Неделя»), кнопки «Тариф» (`#plan`), «Пополнить», «Расходы» и выход. Звёздочка у суммы отмечает бонус DeepSeek.
-- Агент читает и ищет файлы проекта, предлагает правки и выполняет команды после подтверждения. Если модель обрезала JSON вызова инструмента, агент один раз повторяет действие; лимит одного хода — 45 минут.
+- Агент читает и ищет файлы проекта, предлагает правки и выполняет команды после подтверждения. На ответ агент запрашивает до 16000 токенов. Если модель обрезала JSON вызова инструмента, агент один раз повторяет действие; лимит одного хода — 45 минут.
 - Чтение PDF прямо в приложении: текст постранично с номерами страниц, до 100 страниц за вызов. Скан без текстового слоя агент не распознаёт.
 - Чтение открытой веб-страницы по адресу, в том числе в запуске по расписанию.
 - Поиск в интернете. В ответ попадают заголовок, адрес и короткий фрагмент, без открытия страницы.
@@ -34,7 +34,7 @@ Lightweight client for Windows 7 SP1 and newer. Arni chats, a project agent, and
 - Automations: task list, separate form, run history, “Check in Arni”, Telegram summary or a result file copy in a folder. A missed time while the window is closed produces one catch-up run; with background mode on, the app stays in the tray.
 - Sign-in with Yandex or Google in the browser. The session stays with the current Windows user.
 - Account balance and limits at the top right, with top-up, expenses, prices, and sign-out. An asterisk marks a balance that includes a DeepSeek bonus.
-- The agent reads and searches project files, proposes edits, and runs commands after confirmation. If the model cuts off a tool call's JSON, the agent retries that action once. One turn may last up to 45 minutes.
+- The agent reads and searches project files, proposes edits, and runs commands after confirmation. An agent turn requests up to 16000 output tokens. If the model cuts off a tool call's JSON, the agent retries that action once. One turn may last up to 45 minutes.
 - PDF reading inside the app: text page by page with page numbers, up to 100 pages per call. Scans without a text layer are not recognized.
 - Reading a public web page by URL, including in scheduled runs.
 - Web search. A result is a title, address, and short snippet. The page itself is not opened.
