@@ -220,7 +220,7 @@ namespace ArniLite.Core
                     continue;
                 }
 
-                if (!WorkspacePath.TryCombine(root, ".github/skills/" + folderName + "/SKILL.md", out var file, out _) || !File.Exists(file))
+                if (!WorkspacePath.TryCombine(root, ".github/skills/" + folderName + "/SKILL.md", out var file, out _) || !File.Exists(file) || LinkedPath.IsLinked(Path.GetFullPath(root), file))
                 {
                     continue;
                 }

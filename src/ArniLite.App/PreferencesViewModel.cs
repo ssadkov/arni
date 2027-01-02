@@ -57,7 +57,7 @@ namespace ArniLite
     {
         private readonly PreferencesStore _store;
         private readonly McpSecretCatalog _secrets;
-        private readonly HttpClient _http = new HttpClient { Timeout = Timeout.InfiniteTimeSpan };
+        private readonly HttpClient _http = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = Timeout.InfiniteTimeSpan };
         private readonly SemaphoreSlim _gate = new SemaphoreSlim(1, 1);
         private bool _saveFailed;
         private bool _mcpBusy;

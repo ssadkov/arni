@@ -108,7 +108,7 @@ namespace ArniLite.AppTests
                 if (allowed)
                 {
                     Assert.Equal("python.exe", runner.Executable);
-                    Assert.Equal("-X utf8 -", runner.Arguments);
+                    Assert.Equal(LocalToolHost.PythonArguments, runner.Arguments);
                     Assert.Equal(code, runner.Input);
                     Assert.Equal(projectFolder, runner.WorkingDirectory);
                     Assert.Equal(15000, runner.Timeout);

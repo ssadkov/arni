@@ -9,7 +9,21 @@ namespace ArniLite.Windows
         // on a Russian system, so a path like "Работа" becomes "╨а╨░╨▒╨╛╤В╨░" and Windows
         // reports that the file cannot be found.
         public static Encoding Encoding =>
-            Encoding.GetEncoding(CultureInfo.CurrentCulture.TextInfo.OEMCodePage);
+            Encoding.GetEncoding(CultureInfo.CurrentCulture.TextInfo.OEMCodePage, EncoderFallback.ExceptionFallback, DecoderFallback.ReplacementFallback);
+
+        /// <summary>False when a character has no OEM code: it would silently turn into another command.</summary>
+        public static bool CanEncode(string command)
+        {
+            try
+            {
+                Encoding.GetByteCount(command ?? string.Empty);
+                return true;
+            }
+            catch (EncoderFallbackException)
+            {
+                return false;
+            }
+        }
 
         public static string Text(string command)
         {

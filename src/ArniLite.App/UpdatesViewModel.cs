@@ -93,6 +93,8 @@ namespace ArniLite
             if (_installer == null || _available == null || !_canInstall()) return;
             try
             {
+                // Held open without write sharing, so the verified file cannot be replaced before it starts.
+                using var locked = new FileStream(_installer, FileMode.Open, FileAccess.Read, FileShare.Read);
                 VerifiedDownload.VerifyFile(_installer, _available.Installer.Bytes, _available.Installer.Sha256);
                 _saveDraft(); // A save failure prevents shutdown/installation.
                 var directory = AppDomain.CurrentDomain.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar);

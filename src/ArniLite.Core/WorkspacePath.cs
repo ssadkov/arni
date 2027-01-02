@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 
 namespace ArniLite.Core
 {
@@ -112,35 +114,77 @@ namespace ArniLite.Core
 
     public static class SecretPaths
     {
+        private static readonly HashSet<string> SecretFolders = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { ".git", ".ssh", ".aws", ".gnupg" };
+        private static readonly HashSet<string> BuildFolders = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "node_modules", "bin", "obj", ".vs", "dist", "packages" };
+        private static readonly HashSet<string> SecretNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ".env", ".npmrc", ".pypirc", ".netrc", "_netrc", ".git-credentials", "credentials.json", "client_secret.json",
+            "id_rsa", "id_dsa", "id_ecdsa", "id_ed25519",
+        };
+        private static readonly HashSet<string> SecretExtensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ".pem", ".key", ".pfx", ".p12", ".ppk", ".jks", ".keystore", ".kdbx", ".dpapi",
+        };
+
+        /// <summary>Hidden from lists and search: secrets and folders with generated files.</summary>
         public static bool IsExcluded(string relativePath)
         {
-            var normalized = (relativePath ?? string.Empty).Replace('/', '\\');
-            var parts = normalized.Split(new[] { '\\' }, StringSplitOptions.RemoveEmptyEntries);
-            for (var i = 0; i < parts.Length; i++)
-            {
-                var part = parts[i];
-                if (part.Equals(".git", StringComparison.OrdinalIgnoreCase)
-                    || part.Equals("node_modules", StringComparison.OrdinalIgnoreCase)
-                    || part.Equals("bin", StringComparison.OrdinalIgnoreCase)
-                    || part.Equals("obj", StringComparison.OrdinalIgnoreCase)
-                    || part.Equals(".vs", StringComparison.OrdinalIgnoreCase)
-                    || part.Equals("dist", StringComparison.OrdinalIgnoreCase)
-                    || part.Equals("packages", StringComparison.OrdinalIgnoreCase))
-                {
-                    return true;
-                }
-            }
+            return IsSecret(relativePath) || Parts(relativePath).Any(BuildFolders.Contains);
+        }
 
-            var name = parts.Length == 0 ? string.Empty : parts[parts.Length - 1];
-            if (name.Equals(".env", StringComparison.OrdinalIgnoreCase) || name.StartsWith(".env.", StringComparison.OrdinalIgnoreCase))
+        /// <summary>Never read for the model, even when it names the file directly.</summary>
+        public static bool IsSecret(string relativePath)
+        {
+            var parts = Parts(relativePath);
+            if (parts.Any(SecretFolders.Contains))
             {
                 return true;
             }
 
-            var extension = Path.GetExtension(name);
-            return extension.Equals(".pem", StringComparison.OrdinalIgnoreCase)
-                || extension.Equals(".key", StringComparison.OrdinalIgnoreCase)
-                || extension.Equals(".pfx", StringComparison.OrdinalIgnoreCase);
+            var name = parts.Length == 0 ? string.Empty : parts[parts.Length - 1];
+            return SecretNames.Contains(name)
+                || name.StartsWith(".env.", StringComparison.OrdinalIgnoreCase)
+                || SecretExtensions.Contains(Path.GetExtension(name));
+        }
+
+        /// <summary>Git runs hooks and reads commands from its config, so nothing is written there even with approval.</summary>
+        public static bool IsGitData(string relativePath)
+        {
+            return Parts(relativePath).Any(part => part.Equals(".git", StringComparison.OrdinalIgnoreCase));
+        }
+
+        private static string[] Parts(string relativePath)
+        {
+            return (relativePath ?? string.Empty).Split(new[] { '\\', '/' }, StringSplitOptions.RemoveEmptyEntries)
+                .Select(part => part.TrimEnd('.', ' ')).ToArray();
+        }
+    }
+
+    /// <summary>Junctions and symbolic links inside a project may point anywhere on the disk.</summary>
+    public static class LinkedPath
+    {
+        /// <summary>True when the file, or a folder between it and the project root, is a link.</summary>
+        public static bool IsLinked(string root, string full)
+        {
+            var current = full;
+            while (current != null && current.Length > root.TrimEnd('\\').Length)
+            {
+                try
+                {
+                    if ((File.GetAttributes(current) & FileAttributes.ReparsePoint) != 0)
+                    {
+                        return true;
+                    }
+                }
+                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+                {
+                    return true;
+                }
+
+                current = Path.GetDirectoryName(current);
+            }
+
+            return false;
         }
     }
 }

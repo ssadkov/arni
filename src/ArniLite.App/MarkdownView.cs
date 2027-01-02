@@ -342,7 +342,16 @@ namespace ArniLite
 
                 if (uri.IsFile)
                 {
-                    Process.Start(uri.LocalPath);
+                    // The model writes these links: a program or script is shown in its folder, never started.
+                    if (Directory.Exists(uri.LocalPath) || OpenableFile.IsDocument(uri.LocalPath))
+                    {
+                        Process.Start(uri.LocalPath);
+                    }
+                    else if (File.Exists(uri.LocalPath))
+                    {
+                        Process.Start(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe"), "/select,\"" + uri.LocalPath + "\"");
+                    }
+
                     return;
                 }
 
