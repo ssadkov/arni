@@ -285,7 +285,7 @@ namespace ArniLite.Windows
                 }
 
                 var field = await InspectAsync(sessionId, binding.BackendNodeId, cancellationToken).ConfigureAwait(false);
-                var sensitive = field.Inspected && BrowserAction.IsSensitive(field.Type, field.Autocomplete);
+                var sensitive = field.Inspected && BrowserAction.IsSensitive(field.Type, field.Autocomplete, binding.Name);
                 var editable = field.Inspected && field.Editable;
                 return BrowserTarget.Ready(binding.Role, binding.Name, tab.Url, binding.Expanded, editable, sensitive, field.Inspected);
             }
@@ -398,7 +398,7 @@ namespace ArniLite.Windows
                     return BrowserTypeResult.Fail("The field could not be checked.");
                 }
 
-                if (BrowserAction.IsSensitive(field.Type, field.Autocomplete))
+                if (BrowserAction.IsSensitive(field.Type, field.Autocomplete, binding.Name))
                 {
                     return BrowserTypeResult.Fail("sensitive");
                 }

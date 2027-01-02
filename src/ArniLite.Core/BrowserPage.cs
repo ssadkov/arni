@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Net;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -136,8 +138,18 @@ namespace ArniLite.Core
             return expanded;
         }
 
-        public static bool IsSensitive(string type, string autocomplete)
+        private static readonly Regex SensitiveName = new Regex(
+            "парол|password|passphrase|passcode|\\b(otp|2fa|cvv|cvc|pin|iban|ssn)\\b|\\bпин\\b|пин-?код|код из (смс|sms|письма)|(one[- ]time|verification|security) code|(номер|срок).{0,12}карт|card (number|expir)|seed phrase|recovery phrase|private key|secret key|api[- ]?key|приватн\\w* ключ|секретн\\w* ключ",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+        /// <summary>A field the person fills in: by its type, by what the site calls it for autofill, or by its visible label.</summary>
+        public static bool IsSensitive(string type, string autocomplete, string label = "")
         {
+            if (SensitiveName.IsMatch(label ?? string.Empty))
+            {
+                return true;
+            }
+
             if (string.Equals((type ?? string.Empty).Trim(), "password", StringComparison.OrdinalIgnoreCase))
             {
                 return true;
@@ -146,7 +158,7 @@ namespace ArniLite.Core
             var tokens = (autocomplete ?? string.Empty).Trim().ToLowerInvariant().Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
             for (var i = 0; i < tokens.Length; i++)
             {
-                if (tokens[i] == "one-time-code" || tokens[i].StartsWith("cc-", StringComparison.Ordinal))
+                if (tokens[i] == "one-time-code" || tokens[i] == "current-password" || tokens[i] == "new-password" || tokens[i].StartsWith("cc-", StringComparison.Ordinal))
                 {
                     return true;
                 }
@@ -269,6 +281,34 @@ namespace ArniLite.Core
             }
 
             return uri;
+        }
+
+        /// <summary>Scheme, host and port: what one confirmation covers.</summary>
+        public static string Origin(string url)
+        {
+            return Uri.TryCreate(url ?? string.Empty, UriKind.Absolute, out var uri) && uri.Host.Length > 0
+                ? uri.GetComponents(UriComponents.SchemeAndServer, UriFormat.UriEscaped)
+                : string.Empty;
+        }
+
+        /// <summary>This computer or the local network by name or literal address. Other names are not resolved here.</summary>
+        public static bool IsLocal(string url)
+        {
+            if (!Uri.TryCreate(url ?? string.Empty, UriKind.Absolute, out var uri) || uri.Host.Length == 0)
+            {
+                return false;
+            }
+
+            var host = uri.DnsSafeHost.TrimEnd('.');
+            if (IPAddress.TryParse(host, out var address))
+            {
+                return WebPagePolicy.IsPrivate(address);
+            }
+
+            return host.IndexOf('.') < 0
+                || host.EndsWith(".local", StringComparison.OrdinalIgnoreCase)
+                || host.EndsWith(".localhost", StringComparison.OrdinalIgnoreCase)
+                || host.EndsWith(".internal", StringComparison.OrdinalIgnoreCase);
         }
 
         /// <summary>Scheme, host, port and path. The query and fragment stay out of the journal.</summary>

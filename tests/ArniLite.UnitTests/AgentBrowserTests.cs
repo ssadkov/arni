@@ -51,7 +51,7 @@ namespace ArniLite.UnitTests
             var arguments = BrowserLaunch.Arguments(@"C:\Users\A B\profile\");
             Assert.Contains("--user-data-dir=\"C:\\Users\\A B\\profile\"", arguments);
             Assert.Contains("--remote-debugging-port=0", arguments);
-            Assert.Contains("--remote-allow-origins=*", arguments);
+            Assert.DoesNotContain("--remote-allow-origins", arguments);
             Assert.Contains("--no-first-run", arguments);
             Assert.Contains("--no-default-browser-check", arguments);
             Assert.EndsWith("about:blank", arguments);
@@ -148,6 +148,13 @@ namespace ArniLite.UnitTests
             var uri = BrowserAddress.Check("http://127.0.0.1:54321/form?token=secret#part", out var reason);
             Assert.True(string.IsNullOrEmpty(reason));
             Assert.Equal("http://127.0.0.1:54321/form", BrowserAddress.ForLog(uri));
+            Assert.Equal("http://127.0.0.1:54321", BrowserAddress.Origin("http://127.0.0.1:54321/form"));
+            Assert.True(BrowserAddress.IsLocal("http://192.168.0.1/admin"));
+            Assert.True(BrowserAddress.IsLocal("http://[::1]:3000/"));
+            Assert.True(BrowserAddress.IsLocal("http://2130706433/"));
+            Assert.True(BrowserAddress.IsLocal("http://router/"));
+            Assert.True(BrowserAddress.IsLocal("http://app.localhost./"));
+            Assert.False(BrowserAddress.IsLocal("https://example.com/"));
             Assert.Null(BrowserAddress.Check("file:///C:/secret.html", out _));
             Assert.Null(BrowserAddress.Check("javascript:alert(1)", out _));
             var entry = BrowserJournal.Entry("browser_open", BrowserAddress.ForLog(uri));
@@ -199,6 +206,11 @@ namespace ArniLite.UnitTests
             Assert.True(BrowserAction.IsSensitive("password", ""));
             Assert.True(BrowserAction.IsSensitive("text", "cc-number"));
             Assert.True(BrowserAction.IsSensitive("text", "one-time-code"));
+            Assert.True(BrowserAction.IsSensitive("text", "current-password"));
+            Assert.True(BrowserAction.IsSensitive("text", "", "Код из СМС"));
+            Assert.True(BrowserAction.IsSensitive("tel", "", "CVV"));
+            Assert.True(BrowserAction.IsSensitive("text", "", "Seed phrase"));
+            Assert.False(BrowserAction.IsSensitive("text", "", "Shipping address"));
             Assert.False(BrowserAction.IsSensitive("text", "username"));
             Assert.True(BrowserAction.ValuesMatch(" Ada ", "Ada"));
             Assert.True(BrowserAction.ValuesMatch("4155551212", "(415) 555-1212"));
