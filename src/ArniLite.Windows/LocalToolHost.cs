@@ -20,6 +20,7 @@ namespace ArniLite.Windows
         private readonly Func<IBrowserPages> _browser;
         private readonly SnapshotStall _stall = new SnapshotStall();
         private string _browserTurn = string.Empty;
+        private readonly System.Collections.Generic.HashSet<string> _browserOrigins = new System.Collections.Generic.HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private ArniLite.Api.McpBundle _remote;
         private static readonly ArniLite.Api.WebPageClient SharedPages = new ArniLite.Api.WebPageClient();
         private readonly ArniLite.Api.WebPageClient _pages;
@@ -587,6 +588,29 @@ namespace ArniLite.Windows
             return new ToolExecution { Status = status, ContentJson = json, SideEffect = true };
         }
 
+        /// <summary>One confirmation covers one site in one turn: a page cannot lead the agent on to another site unasked.</summary>
+        private bool BrowserConfirmed(string turnId, string url)
+        {
+            return _browserTurn == turnId && _browserOrigins.Contains(BrowserAddress.Origin(url));
+        }
+
+        private void ConfirmBrowser(string turnId, string url)
+        {
+            if (_browserTurn != turnId)
+            {
+                _browserTurn = turnId;
+                _browserOrigins.Clear();
+            }
+
+            _browserOrigins.Add(BrowserAddress.Origin(url));
+        }
+
+        /// <summary>A public page may redirect to the router or a local service. Its text stays out of the chat until that address is confirmed.</summary>
+        private bool LedToLocalNetwork(string turnId, string url)
+        {
+            return BrowserAddress.IsLocal(url) && !BrowserConfirmed(turnId, url);
+        }
+
         private async Task<ToolExecution> BrowserOpenAsync(string turnId, int round, ToolCallRecord call, JObject args, CancellationToken cancellationToken)
         {
             var pages = _browser == null ? null : _browser();
@@ -609,7 +633,7 @@ namespace ArniLite.Windows
                 return new ToolExecution { Status = blockedStatus, ContentJson = blockedJson, SideEffect = true };
             }
 
-            if (_browserTurn != turnId)
+            if (!BrowserConfirmed(turnId, uri.AbsoluteUri))
             {
                 var allowed = await _approval.ApproveAsync(StringCatalog.Get("BrowserOpenTitle"), logged, cancellationToken).ConfigureAwait(false);
                 if (!allowed)
@@ -619,7 +643,7 @@ namespace ArniLite.Windows
                     return new ToolExecution { Status = "denied", ContentJson = denied, SideEffect = true };
                 }
 
-                _browserTurn = turnId;
+                ConfirmBrowser(turnId, uri.AbsoluteUri);
             }
 
             _journal.Append(new SideEffectEntry { Key = key, ArgumentsHash = hash, State = "executing" });
@@ -648,7 +672,7 @@ namespace ArniLite.Windows
             }
 
             _journal.Append(new SideEffectEntry { Key = key, ArgumentsHash = hash, State = "completed", ResultJson = BrowserJournal.Entry("browser_open", page.Url) });
-            return PageResult(page, _stall.Observe(turnId, page.Tab, page.Tree));
+            return PageResult(turnId, page, _stall.Observe(turnId, page.Tab, page.Tree));
         }
 
         private async Task<ToolExecution> BrowserReadAsync(string turnId, int round, ToolCallRecord call, JObject args, CancellationToken cancellationToken)
@@ -693,7 +717,7 @@ namespace ArniLite.Windows
                 State = "completed",
                 ResultJson = BrowserJournal.Entry("browser_read", page.Url),
             });
-            return PageResult(page, _stall.Observe(turnId, page.Tab, page.Tree));
+            return PageResult(turnId, page, _stall.Observe(turnId, page.Tab, page.Tree));
         }
 
         private async Task<ToolExecution> BrowserClickAsync(string turnId, int round, ToolCallRecord call, JObject args, CancellationToken cancellationToken)
@@ -723,7 +747,7 @@ namespace ArniLite.Windows
             }
 
             // A click that can submit or navigate always asks. Session trust does not skip it.
-            if (BrowserAction.NeedsPrompt(false, target.Role, target.Expanded, _browserTurn == turnId))
+            if (BrowserAction.NeedsPrompt(false, target.Role, target.Expanded, BrowserConfirmed(turnId, target.Url)))
             {
                 var allowed = await _approval.ApproveAsync(StringCatalog.Get("BrowserClickTitle"), ClickBody(target), cancellationToken).ConfigureAwait(false);
                 if (!allowed)
@@ -733,7 +757,7 @@ namespace ArniLite.Windows
                     return new ToolExecution { Status = "denied", ContentJson = denied, SideEffect = true };
                 }
 
-                _browserTurn = turnId;
+                ConfirmBrowser(turnId, target.Url);
             }
 
             BrowserPage page;
@@ -762,7 +786,7 @@ namespace ArniLite.Windows
 
             _journal.Append(new SideEffectEntry { Key = key, ArgumentsHash = hash, State = "completed", ResultJson = BrowserJournal.Entry("browser_click", page.Url) });
             _stall.Act(turnId, page.Tab);
-            return PageResult(page, _stall.Observe(turnId, page.Tab, page.Tree));
+            return PageResult(turnId, page, _stall.Observe(turnId, page.Tab, page.Tree));
         }
 
         private async Task<ToolExecution> BrowserTypeAsync(string turnId, int round, ToolCallRecord call, JObject args, CancellationToken cancellationToken)
@@ -807,7 +831,7 @@ namespace ArniLite.Windows
                 return new ToolExecution { Status = blockedStatus, ContentJson = blockedJson, SideEffect = true };
             }
 
-            if (BrowserAction.NeedsPrompt(true, target.Role, target.Expanded, _browserTurn == turnId))
+            if (BrowserAction.NeedsPrompt(true, target.Role, target.Expanded, BrowserConfirmed(turnId, target.Url)))
             {
                 var allowed = await _approval.ApproveAsync(StringCatalog.Get("BrowserTypeTitle"), ClickBody(target), cancellationToken).ConfigureAwait(false);
                 if (!allowed)
@@ -817,7 +841,7 @@ namespace ArniLite.Windows
                     return new ToolExecution { Status = "denied", ContentJson = denied, SideEffect = true };
                 }
 
-                _browserTurn = turnId;
+                ConfirmBrowser(turnId, target.Url);
             }
 
             BrowserTypeResult typed;
@@ -881,7 +905,7 @@ namespace ArniLite.Windows
 
             _journal.Append(new SideEffectEntry { Key = key, ArgumentsHash = hash, State = "completed", ResultJson = BrowserJournal.Entry("browser_type", typed.Page.Url) });
             _stall.Act(turnId, typed.Page.Tab);
-            var execution = PageResult(typed.Page, _stall.Observe(turnId, typed.Page.Tab, typed.Page.Tree));
+            var execution = PageResult(turnId, typed.Page, _stall.Observe(turnId, typed.Page.Tab, typed.Page.Tree));
             var body = JObject.Parse(execution.ContentJson);
             body["result"]["actual"] = typed.Actual;
             execution.ContentJson = body.ToString(Newtonsoft.Json.Formatting.None);
@@ -931,8 +955,13 @@ namespace ArniLite.Windows
             return label + "\n" + (target.Url ?? string.Empty);
         }
 
-        private static ToolExecution PageResult(BrowserPage page, bool stalled)
+        private ToolExecution PageResult(string turnId, BrowserPage page, bool stalled)
         {
+            if (LedToLocalNetwork(turnId, page.Url))
+            {
+                return Fail("failed", "The page led to this computer or the local network (" + page.Url + "). Its text is not read. Open that address with browser_open if the person asked for it.", false);
+            }
+
             var result = new JObject
             {
                 ["tab"] = page.Tab,

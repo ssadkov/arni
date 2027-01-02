@@ -86,11 +86,12 @@ namespace ArniLite.Core
 
     public static class BrowserLaunch
     {
+        // No --remote-allow-origins: the client sends no Origin header, and a web page must not reach the debugging port.
         public static string Arguments(string profileDirectory)
         {
             var profile = (profileDirectory ?? string.Empty).Trim().TrimEnd('\\', '/');
             return "--user-data-dir=" + Quote(profile)
-                + " --remote-debugging-port=0 --remote-allow-origins=* --no-first-run --no-default-browser-check about:blank";
+                + " --remote-debugging-port=0 --no-first-run --no-default-browser-check about:blank";
         }
 
         public static string Quote(string value)
