@@ -16,7 +16,8 @@ namespace ArniLite.Core
 
             try
             {
-                return File.Exists(Path.Combine(root, "AGENTS.md"));
+                var path = Path.Combine(root, "AGENTS.md");
+                return File.Exists(path) && !LinkedPath.IsLinked(root, path);
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException)
             {

@@ -39,8 +39,17 @@ namespace ArniLite.Windows
         public string ResolveFile(string relative)
         {
             if (!WorkspacePath.TryCombine(Root, relative, out var full, out var error)) throw new IOException(error);
+            EnsureNotSecret(full);
             EnsureNoReparse(full);
             if (!File.Exists(full)) throw new FileNotFoundException("File not found.");
+            return full;
+        }
+
+        /// <summary>A folder of the project to run a command in.</summary>
+        public string ResolveFolder(string relative)
+        {
+            if (!WorkspacePath.TryCombine(Root, relative, out var full, out var error)) throw new IOException(error);
+            EnsureNoReparse(full);
             return full;
         }
 
@@ -84,6 +93,7 @@ namespace ArniLite.Windows
                 throw new IOException(error);
             }
 
+            EnsureNotSecret(full);
             EnsureNoReparse(full);
             if (!File.Exists(full))
             {
@@ -141,6 +151,7 @@ namespace ArniLite.Windows
                 throw new IOException(error);
             }
 
+            EnsureNotSecret(full);
             EnsureNoReparse(full);
             if (!File.Exists(full))
             {
@@ -232,6 +243,16 @@ namespace ArniLite.Windows
 
             EnsureNoReparse(full);
             var exists = File.Exists(full);
+            if (SecretPaths.IsGitData(Relative(full)))
+            {
+                throw new IOException("Files inside .git are not changed. Use git commands.");
+            }
+
+            if (exists)
+            {
+                EnsureNotSecret(full);
+            }
+
             if (mustNotExist && exists)
             {
                 throw new IOException("The file already exists.");
@@ -357,6 +378,14 @@ namespace ArniLite.Windows
             return full;
         }
 
+        private void EnsureNotSecret(string full)
+        {
+            if (SecretPaths.IsSecret(Relative(full)))
+            {
+                throw new IOException("This file holds keys or passwords and is not read for the model.");
+            }
+        }
+
         private void EnsureNoReparse(string full)
         {
             if (HasReparsePoint(Root, full))
@@ -472,14 +501,22 @@ namespace ArniLite.Windows
             }
 
             var builder = new StringBuilder();
-            for (var i = prefix; i < oldSuffix && builder.Length < 4000; i++)
+            var removed = prefix;
+            for (; removed < oldSuffix && builder.Length < 4000; removed++)
             {
-                builder.Append("- ").AppendLine(Trim(oldLines[i], 200));
+                builder.Append("- ").AppendLine(ApprovalText.Visible(Trim(oldLines[removed], 200)));
             }
 
-            for (var i = prefix; i < newSuffix && builder.Length < 8000; i++)
+            if (removed < oldSuffix)
             {
-                builder.Append("+ ").AppendLine(Trim(newLines[i], 200));
+                builder.Append("- … ").Append(oldSuffix - removed).AppendLine(" more removed lines");
+            }
+
+            // New text is never shortened: this is what the user approves.
+
+            for (var i = prefix; i < newSuffix; i++)
+            {
+                builder.Append("+ ").AppendLine(ApprovalText.Visible(newLines[i]));
             }
 
             return builder.Length == 0 ? "No text changes." : builder.ToString();

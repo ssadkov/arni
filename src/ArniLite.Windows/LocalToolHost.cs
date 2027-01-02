@@ -20,6 +20,10 @@ namespace ArniLite.Windows
         private static readonly ArniLite.Api.WebPageClient SharedPages = new ArniLite.Api.WebPageClient();
         private readonly ArniLite.Api.WebPageClient _pages;
 
+        // Plain "python -" puts the working folder first on the import path, so a project file named like a library would
+        // run instead of it. Here the folder comes last: project modules still import, but replace nothing.
+        public const string PythonArguments = "-X utf8 -c \"import sys;sys.path=[p for p in sys.path if p]+[''];exec(compile(sys.stdin.read(),'<stdin>','exec'))\"";
+
         public LocalToolHost(WorkspaceService workspace, IProcessRunner processes, ISideEffectJournal journal, IUserApproval approval, ArniLite.Api.ArniApiClient api, Func<string> token, ArniLite.Api.WebPageClient? pages = null)
         {
             _workspace = workspace;
@@ -262,11 +266,7 @@ namespace ArniLite.Windows
                 return new ToolExecution { Status = blockedStatus, ContentJson = blockedJson, SideEffect = true };
             }
 
-            var preview = call.ArgumentsJson ?? string.Empty;
-            if (preview.Length > 400)
-            {
-                preview = preview.Substring(0, 400);
-            }
+            var preview = ApprovalText.Visible(call.ArgumentsJson);
 
             var allowed = _approval.AllowSideEffectsForSession
                 || await _approval.ApproveAsync("Вызвать " + call.Name, preview, cancellationToken).ConfigureAwait(false);
@@ -414,7 +414,7 @@ namespace ArniLite.Windows
             }
 
             var allowed = _approval.AllowSideEffectsForSession
-                || await _approval.ApproveAsync("Сгенерировать картинку", "Stable Image Core, $0.04\n" + savePath + "\n" + prompt, cancellationToken).ConfigureAwait(false);
+                || await _approval.ApproveAsync("Сгенерировать картинку", "Stable Image Core, $0.04\n" + ApprovalText.Visible(savePath + "\n" + prompt), cancellationToken).ConfigureAwait(false);
             if (!allowed)
             {
                 var denied = SideEffectGuard.Result("denied", "The user denied image generation.");
@@ -491,9 +491,21 @@ namespace ArniLite.Windows
             {
                 cwd = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
             }
-            else if (!WorkspacePath.TryCombine(_workspace.Root, (string)args["cwd"] ?? string.Empty, out cwd, out var error))
+            else
             {
-                return Fail("failed", error, true);
+                try
+                {
+                    cwd = _workspace.ResolveFolder((string)args["cwd"] ?? string.Empty);
+                }
+                catch (IOException ex)
+                {
+                    return Fail("failed", ex.Message, true);
+                }
+            }
+
+            if (shell == "cmd" && !CmdScript.CanEncode(command))
+            {
+                return Fail("failed", "cmd cannot represent some characters of this command. Use powershell.", true);
             }
 
             var timeout = (int?)args["timeout_ms"] ?? 300000;
@@ -514,7 +526,7 @@ namespace ArniLite.Windows
                 return new ToolExecution { Status = blockedStatus, ContentJson = blockedJson, SideEffect = true };
             }
 
-            var body = shell + " in " + cwd + Environment.NewLine + command
+            var body = shell + " in " + cwd + Environment.NewLine + ApprovalText.Visible(command)
                 + Environment.NewLine + "The command runs as the current user, not inside a sandbox.";
             var allowed = _approval.AllowSideEffectsForSession
                 || await _approval.ApproveAsync(isPython ? StringCatalog.Get("RunPython") : "Запустить команду", body, cancellationToken).ConfigureAwait(false);
@@ -530,7 +542,7 @@ namespace ArniLite.Windows
             if (isPython)
             {
                 ran = await _processes.RunProcessAsync(
-                    "python.exe", "-X utf8 -", command, cwd, timeout, cancellationToken).ConfigureAwait(false);
+                    "python.exe", PythonArguments, command, cwd, timeout, cancellationToken).ConfigureAwait(false);
             }
             else if (shell == "powershell")
             {

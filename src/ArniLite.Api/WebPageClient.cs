@@ -62,6 +62,7 @@ namespace ArniLite.Api
                 var uri = WebPagePolicy.Check(next, out var reason) ?? throw new WebPageException(reason);
                 await EnsurePublicAsync(uri, cancellationToken).ConfigureAwait(false);
 
+                PinToPublicAddresses(uri);
                 using var request = new HttpRequestMessage(HttpMethod.Get, uri);
                 request.Headers.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0) ArniLite");
                 request.Headers.Accept.ParseAdd("text/html,application/xhtml+xml,text/plain;q=0.9");
@@ -105,6 +106,31 @@ namespace ArniLite.Api
             }
 
             throw new WebPageException("The page redirected too many times.");
+        }
+
+        /// <summary>
+        /// The host is resolved once more when the connection opens and may then answer with a local address.
+        /// This checks the address actually being connected to. Behind a proxy the proxy resolves the name.
+        /// </summary>
+        private static void PinToPublicAddresses(Uri uri)
+        {
+#pragma warning disable SYSLIB0014 // HttpClient on .NET Framework connects through this service point.
+            var point = ServicePointManager.FindServicePoint(uri);
+#pragma warning restore SYSLIB0014
+            if (string.Equals(point.Address.Host, uri.Host, StringComparison.OrdinalIgnoreCase))
+            {
+                point.BindIPEndPointDelegate = RefuseLocalAddress;
+            }
+        }
+
+        private static IPEndPoint RefuseLocalAddress(ServicePoint point, IPEndPoint remote, int retryCount)
+        {
+            if (WebPagePolicy.IsPrivate(remote.Address))
+            {
+                throw new WebPageException(WebPagePolicy.LocalNetworkReason);
+            }
+
+            return null!;
         }
 
         private async Task EnsurePublicAsync(Uri uri, CancellationToken cancellationToken)
